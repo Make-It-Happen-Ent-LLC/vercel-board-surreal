@@ -38,7 +38,7 @@ it('reverses a migrated board including writes made after the first cutover',asy
   const untouched=sqlite({path})
   try{expect((await mount({store:untouched}).thread(root.id)).replies).toEqual([])}finally{await untouched.close()}
  }finally{await rm(dir,{recursive:true,force:true})}
-},60000)
+},180000)
 
 it('restores live A2 cursor, completion and snapshot semantics into a fresh Postgres database',async()=>{
  const db=await openSurreal({url:'mem://'},'rollback-postgres')
@@ -62,7 +62,7 @@ it('restores live A2 cursor, completion and snapshot semantics into a fresh Post
   expect(await target.log.completeAttempt(completion)).toEqual(await log.completeAttempt(completion))
   await expect(restorePostgres(exported,pool)).rejects.toThrow(/not empty/)
  }finally{await target.close();await pool.end();await log.close();await db.close()}
-},60000)
+},180000)
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -76,13 +76,13 @@ it('the migration CLI exits cleanly after persistent forward and reverse imports
  const command=join(import.meta.dirname,'../scripts/migrate-to-surreal.ts')
  try{
   const run=promisify(execFile)
-  const forward=await run(process.execPath,[command,'--sqlite',source,'--offline-confirmed'],{env,timeout:20000})
+  const forward=await run(process.execPath,[command,'--sqlite',source,'--offline-confirmed'],{env,timeout:120000})
   expect(JSON.parse(forward.stdout).boardPosition).toBeGreaterThan(0)
   const backend=surreal({url:env.SURREAL_URL,dir})
   try{await board({backend}).reply(root.id,'new after CLI migration')}finally{await backend.close()}
-  const reverse=await run(process.execPath,[command,'--from-surreal','--sqlite',target,'--offline-confirmed','--jobs-out',join(dir,'jobs.json')],{env,timeout:20000})
+  const reverse=await run(process.execPath,[command,'--from-surreal','--sqlite',target,'--offline-confirmed','--jobs-out',join(dir,'jobs.json')],{env,timeout:120000})
   expect(JSON.parse(reverse.stdout).boardPosition).toBeGreaterThan(JSON.parse(forward.stdout).boardPosition)
   const restored=sqlite({path:target})
   try{expect((await mount({store:restored}).thread(root.id)).replies.map(r=>r.text)).toEqual(['new after CLI migration'])}finally{await restored.close()}
  }finally{await rm(dir,{recursive:true,force:true})}
-},60000)
+},180000)

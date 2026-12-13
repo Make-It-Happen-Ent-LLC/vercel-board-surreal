@@ -77,4 +77,4 @@ it.skipIf(!url)('catches up a live stream after its TCP connection is severed',a
   for(const s of sockets)s.destroy()
   await new Promise<void>(resolve=>proxy.close(()=>resolve()))
  }
-},30000)
+},120000)

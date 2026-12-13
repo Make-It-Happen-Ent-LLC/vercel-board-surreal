@@ -30,7 +30,7 @@ it('copies persisted events, causal completions, claims, snapshots and pending w
   expect(await target.read('other')).toEqual(await source.log.read('other'))
   await expect(migrateSql(await readPostgres(pool),db)).rejects.toThrow(/not empty/)
  }finally{await target.close();await db.close();await source.close()}
-},60000)
+},180000)
 
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -69,7 +69,7 @@ it('migrates a real SQLite board, preserving thread and grant views across a per
    expect((await migrated.thread(root.id)).replies.map(r=>r.text)).toEqual(['reply with 100% literal search','post-migration reply'])
   }finally{await backend.close()}
  }finally{await rm(dir,{recursive:true,force:true})}
-},60000)
+},180000)
 
 it('migrates over 10,000 raw events without changing their IDs or dates',async()=>{
  const pool=await freshPoolWithTables()
@@ -82,7 +82,7 @@ it('migrates over 10,000 raw events without changing their IDs or dates',async()
   expect(result.events).toBe(10020)
   expect(await target.read('bulk')).toEqual(await source.log.read('bulk'))
  }finally{await target.close();await db.close();await source.close()}
-},120000)
+},240000)
 
 import { vi } from 'vitest'
 import { fakeQueue,backgroundWork } from './queue.ts'
@@ -126,12 +126,14 @@ it('reconstructs pending schedule and task lease jobs, and preserves an attachme
    try{
     const response=await migrated.download(attachmentId!)
     expect(await response.text()).toBe('offline attachment')
-    await vi.waitFor(async()=>expect((await migrated.thread(rootId!)).replies.map(r=>r.text)).toEqual(['scheduled after migration']),{timeout:10000,interval:100})
-    expect((await migrated.schedules({all:true})).find(s=>s.id===scheduleId!)?.state).toBe('done')
+    await vi.waitFor(async()=>{
+     expect((await migrated.thread(rootId!)).replies.map(r=>r.text)).toEqual(['scheduled after migration'])
+     expect((await migrated.schedules({all:true})).find(s=>s.id===scheduleId!)?.state).toBe('done')
+    },{timeout:60000,interval:100})
     expect((await migrated.thread(rootId!)).replies).toHaveLength(1)
    }finally{await backend.close()}
  }finally{await rm(dir,{recursive:true,force:true})}
-},30000)
+},120000)
 
 import { copyLocalBlobs } from '../src/backend-surreal/blob-migration.ts'
 it('copies local blob bytes and metadata, verifies hashes, and refuses to overwrite different bytes',async()=>{

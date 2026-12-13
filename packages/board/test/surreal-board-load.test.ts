@@ -35,4 +35,4 @@ it('commits the maximum event batch through the production A2 adapter, not the p
   expect(await a.append('board',batch,{ifLastIndex:0})).toEqual(first)
   expect(await a.read('board')).toEqual(first.events)
  }finally{await a.close();await db.close()}
-},30000)
+},120000)

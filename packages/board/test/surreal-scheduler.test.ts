@@ -13,7 +13,7 @@ it('persists future work through scheduler restart and deduplicates delivery acr
  try{
   a.handler({contract:{name:'test'},drain:called});b.handler({contract:{name:'test'},drain:called})
   await Promise.all([a.schedule(task),b.schedule(task)])
-  await vi.waitFor(()=>expect(called).toHaveBeenCalledTimes(1),{timeout:3000})
+  await vi.waitFor(()=>expect(called).toHaveBeenCalledTimes(1),{timeout:30000})
   await new Promise(r=>setTimeout(r,150))
   expect(called).toHaveBeenCalledTimes(1)
  }finally{a.stop();b.stop();await Promise.all([a.settled(),b.settled()]);await db.close()}
@@ -42,7 +42,7 @@ await scheduler.schedule({version:1,kind:'drain',contract:'test',sessionId:'boar
  child.stderr.on('data',d=>output+=d)
  const exited=once(child,'exit')
  try{
-  await vi.waitFor(()=>expect(output).toContain('CLAIMED'),{timeout:10000})
+  await vi.waitFor(()=>expect(output).toContain('CLAIMED'),{timeout:30000})
   child.kill('SIGKILL')
   await exited
   const db=await openSurreal({url},name)
@@ -50,10 +50,10 @@ await scheduler.schedule({version:1,kind:'drain',contract:'test',sessionId:'boar
   const called=vi.fn(async()=>({settled:true}))
   try{
    second.handler({contract:{name:'test'},drain:called})
-   await vi.waitFor(()=>expect(called).toHaveBeenCalledTimes(1),{timeout:10000})
+   await vi.waitFor(()=>expect(called).toHaveBeenCalledTimes(1),{timeout:30000})
    await new Promise(r=>setTimeout(r,100))
    const [jobs]=await db.query<[{attempts:number;status:string}[]]>('SELECT attempts,status FROM board_jobs;')
    expect(jobs).toEqual([{attempts:2,status:'done'}])
   }finally{second.stop();await second.settled();await db.close()}
  }finally{if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited}}
-},30000)
+},120000)

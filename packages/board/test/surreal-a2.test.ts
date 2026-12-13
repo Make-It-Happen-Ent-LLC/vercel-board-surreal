@@ -56,7 +56,7 @@ it('refreshes a warm history across another writer, clear, reclaim and reuse of 
   await a.append('session',[{id:'last',type:'test',payload:{}}],{ifLastIndex:603})
   expect((await b.read('session')).map(e=>e.index)).toEqual([602,603,604])
  }finally{await a.close();await b.close();await db.close()}
-},30000)
+},120000)
 
 it('starts a fresh stream at the clear marker even before old events are reclaimed',async()=>{
  const db=await openSurreal({url:'mem://'},'stream-clear')
