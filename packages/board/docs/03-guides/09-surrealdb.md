@@ -1,4 +1,7 @@
-# Self-hosting Board on SurrealDB
+---
+title: Self-hosting Board on SurrealDB
+description: "Run Board on SurrealDB instead of Postgres: install the backend, pick embedded or remote storage, and migrate an existing board."
+---
 
 Install `@vercel/board` with `surrealdb@2.2.2`. For embedded
 `mem://` or `surrealkv://`, also install `@surrealdb/node@3.2.0`.

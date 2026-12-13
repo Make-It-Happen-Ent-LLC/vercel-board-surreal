@@ -9,10 +9,12 @@ jobs:
   surreal:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      SURREAL_TESTS: "1"
     strategy:
       fail-fast: false
       matrix:
-        surreal: ["3.0.0", "4.0.1"]
+        surreal: ["v3.0.0", "v4.0.1"]
         node: [22, 24]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -37,7 +39,7 @@ jobs:
       - name: Remote backend and migration
         env:
           SURREAL_TEST_URL: ws://127.0.0.1:8000
-        run: pnpm --filter @vercel/board exec vitest run test/surreal-*.test.ts --maxWorkers=1 --testTimeout=120000
+        run: pnpm --filter @vercel/board exec vitest run surreal- --maxWorkers=1 --testTimeout=120000
       - name: Upstream tables against remote SurrealDB
         env:
           SURREAL_TEST_URL: ws://127.0.0.1:8000
