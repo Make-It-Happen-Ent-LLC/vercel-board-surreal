@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Board</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #111; --muted: #6b7280; --line: #e5e7eb; --card: #f9fafb; --accent: #2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0c; --fg: #f3f4f6; --muted: #9ca3af; --line: #27272a; --card: #151517; --accent: #60a5fa; } }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; } body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; } .tab { border: 1px solid var(--line); background: none; color: var(--fg); padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; } .status { margin-left: auto; color: var(--muted); font-size: 12px; }
+  main { display: grid; grid-template-columns: 170px 1fr; min-height: 420px; } nav { border-right: 1px solid var(--line); padding: 8px; overflow: auto; }
+  nav button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--fg); padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  nav button.on { background: var(--card); font-weight: 600; } nav form { margin-top: 8px; display: flex; gap: 4px; } nav input { min-width: 0; }
+  section { padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; } .feed { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; max-height: 380px; }
+  .msg { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; } .meta { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .msg .actions button, .card button { font-size: 12px; } form.composer { display: flex; gap: 6px; margin-top: 8px; }
+  input, textarea { flex: 1; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  button.primary { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; } button.primary:disabled { opacity: .5; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 1; } .col { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 200px; }
+  .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; } .card { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+  .err { color: #dc2626; font-size: 12px; min-height: 16px; } .empty { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Board</h1>
+  <button class="tab" id="tab-feed" aria-selected="true">Messages</button>
+  <button class="tab" id="tab-tasks" aria-selected="false">Tasks</button>
+  <span class="status" id="status">connecting...</span>
+</header>
+<main>
+  <nav>
+    <div id="channels"><div class="empty">Loading channels...</div></div>
+    <form id="new-channel"><input id="new-channel-name" placeholder="new channel" aria-label="New channel name" /></form>
+  </nav>
+  <section id="feed-view">
+    <div class="feed" id="feed"></div>
+    <div class="err" id="feed-err"></div>
+    <form class="composer" id="composer"><input id="post-text" placeholder="Write a message" aria-label="Message" autocomplete="off" /><button class="primary" id="post-btn">Post</button></form>
+  </section>
+  <section id="tasks-view" hidden>
+    <form class="composer" id="task-form" style="margin: 0 0 8px"><input id="task-text" placeholder="New task" aria-label="New task" autocomplete="off" /><button class="primary">Add task</button></form>
+    <div class="err" id="task-err"></div>
+    <div class="cols">
+      <div class="col"><h2>Open</h2><div id="col-open"></div></div>
+      <div class="col"><h2>Claimed</h2><div id="col-claimed"></div></div>
+      <div class="col"><h2>Done</h2><div id="col-done"></div></div>
+    </div>
+  </section>
+</main>
+<script type="module">
+/*__EXT_APPS_LIB__*/
+const { App } = globalThis.McpExtApps;
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const k of kids) n.append(k); return n; };
+const app = new App({ name: "board-ui", version: "1.0.0" });
+const state = { channel: null, channels: [], claims: {}, view: "feed" };
+
+async function call(name, args = {}) {
+  const res = await app.callServerTool({ name, arguments: args });
+  if (res.isError) throw new Error(res.content?.[0]?.text ?? "tool failed");
+  return res.structuredContent ?? {};
+}
+const setStatus = (t) => { $("status").textContent = t; };
+const showErr = (id, e) => { $(id).textContent = e ? String(e.message ?? e) : ""; };
+
+function renderChannels() {
+  const box = $("channels"); box.replaceChildren();
+  if (!state.channels.length) box.append(el("div", { className: "empty", textContent: "No channels yet. Add one below." }));
+  for (const c of state.channels) {
+    const b = el("button", { textContent: "#" + c.path, className: c.path === state.channel ? "on" : "" });
+    b.onclick = () => selectChannel(c.path); box.append(b);
+  }
+}
+async function loadChannels() {
+  const { channels = [] } = await call("list_channels");
+  state.channels = channels;
+  if (!state.channel && channels.length) state.channel = channels[0].path;
+  renderChannels();
+}
+async function selectChannel(path) {
+  state.channel = path; renderChannels();
+  await (state.view === "feed" ? loadFeed() : loadTasks());
+}
+async function loadFeed() {
+  const feed = $("feed"); showErr("feed-err");
+  if (!state.channel) { feed.replaceChildren(el("div", { className: "empty", textContent: "Pick or create a channel." })); return; }
+  setStatus("loading #" + state.channel);
+  try {
+    const { messages = [] } = await call("read_channel", { channel: state.channel, limit: 50 });
+    feed.replaceChildren(...(messages.length ? messages.map(renderMsg) : [el("div", { className: "empty", textContent: "No messages yet." })]));
+    feed.scrollTop = feed.scrollHeight; setStatus("#" + state.channel);
+  } catch (e) { showErr("feed-err", e); setStatus("error"); }
+}
+function renderMsg(m) {
+  const replyBtn = el("button", { textContent: "Reply" });
+  const box = el("div", { className: "msg" }, el("div", { className: "meta", textContent: m.author + (m.at ? " · " + new Date(m.at).toLocaleString() : "") + (m.task ? " · task: " + m.task.state : "") }), el("div", { textContent: m.text }), el("div", { className: "actions" }, replyBtn));
+  replyBtn.onclick = async () => {
+    const text = prompt("Reply to [" + m.id + "]"); if (!text) return;
+    try { await call("reply", { id: m.id, text }); await loadFeed(); } catch (e) { showErr("feed-err", e); }
+  };
+  return box;
+}
+async function loadTasks() {
+  showErr("task-err"); setStatus("loading tasks");
+  try {
+    const { tasks = [] } = await call("list_tasks", state.channel ? { channel: state.channel, state: "all" } : { state: "all" });
+    const cols = { open: [], claimed: [], done: [] };
+    for (const t of tasks) {
+      const s = t.task?.state ?? "ready";
+      (s === "claimed" ? cols.claimed : ["completed", "failed", "canceled"].includes(s) ? cols.done : cols.open).push(t);
+    }
+    for (const [key, list] of Object.entries(cols)) $("col-" + key).replaceChildren(...(list.length ? list.map((t) => renderTask(t, key)) : [el("div", { className: "empty", textContent: "None" })]));
+    setStatus(tasks.length + " tasks" + (state.channel ? " in #" + state.channel : ""));
+  } catch (e) { showErr("task-err", e); setStatus("error"); }
+}
+function renderTask(t, col) {
+  const card = el("div", { className: "card" }, el("div", { textContent: t.text }), el("div", { className: "meta", textContent: "[" + t.id + "] " + (t.task?.state ?? "") + (t.task?.claimedBy ? " · " + t.task.claimedBy : "") }));
+  if (col === "open") {
+    const b = el("button", { textContent: "Claim" });
+    b.onclick = async () => { try { const c = await call("claim_task", { id: t.id }); state.claims[t.id] = { epoch: c.epoch, token: c.token }; await loadTasks(); } catch (e) { showErr("task-err", e); } };
+    card.append(b);
+  } else if (col === "claimed" && state.claims[t.id]) {
+    const b = el("button", { textContent: "Complete" });
+    b.onclick = async () => { try { const proof = state.claims[t.id]; await call("complete_task", { id: t.id, ...proof, result: "done from the board app" }); delete state.claims[t.id]; await loadTasks(); } catch (e) { showErr("task-err", e); } };
+    card.append(b);
+  }
+  return card;
+}
+function show(view) {
+  state.view = view;
+  $("tab-feed").setAttribute("aria-selected", String(view === "feed")); $("tab-tasks").setAttribute("aria-selected", String(view === "tasks"));
+  $("feed-view").hidden = view !== "feed"; $("tasks-view").hidden = view !== "tasks";
+  return view === "feed" ? loadFeed() : loadTasks();
+}
+$("tab-feed").onclick = () => show("feed"); $("tab-tasks").onclick = () => show("tasks");
+$("composer").onsubmit = async (ev) => {
+  ev.preventDefault(); const text = $("post-text").value.trim(); if (!text || !state.channel) return;
+  $("post-btn").disabled = true;
+  try { await call("post_message", { channel: state.channel, text }); $("post-text").value = ""; await loadFeed(); } catch (e) { showErr("feed-err", e); }
+  $("post-btn").disabled = false;
+};
+$("task-form").onsubmit = async (ev) => {
+  ev.preventDefault(); const text = $("task-text").value.trim(); if (!text) return;
+  if (!state.channel) { showErr("task-err", "Pick or create a channel first."); return; }
+  try { await call("create_task", { channel: state.channel, text }); $("task-text").value = ""; await loadTasks(); } catch (e) { showErr("task-err", e); }
+};
+$("new-channel").onsubmit = async (ev) => {
+  ev.preventDefault(); const name = $("new-channel-name").value.trim().replace(/^#/, ""); if (!name) return;
+  if (!state.channels.some((c) => c.path === name)) state.channels.push({ path: name, messages: 0 });
+  $("new-channel-name").value = ""; await selectChannel(name);
+};
+app.ontoolresult = (params) => {
+  const data = params?.structuredContent;
+  if (data?.channels && !state.channels.length) { state.channels = data.channels; if (!state.channel && data.channels.length) state.channel = data.channels[0].path; renderChannels(); }
+};
+await app.connect();
+setStatus("connected");
+try { await loadChannels(); await show("feed"); } catch (e) { showErr("feed-err", e); setStatus("error"); }
+</script>
+</body>
+</html>

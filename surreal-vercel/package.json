@@ -4,18 +4,23 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-ui.mjs && next build",
     "start": "next start"
   },
   "dependencies": {
-    "@vercel/board": "file:./vendor/vercel-board-surreal-0.57.0-b.tgz",
+    "@descope/node-sdk": "^3.1.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@surrealdb/node": "3.2.0",
     "@vercel/blob": "^2.9.0",
+    "@vercel/board": "file:./vendor/vercel-board-surreal-0.57.0-b.tgz",
     "@vercel/queue": "^0.11.0",
-    "surrealdb": "2.2.2",
+    "mcp-handler": "^2.5.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@surrealdb/node": "3.2.0"
+    "surrealdb": "2.2.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
