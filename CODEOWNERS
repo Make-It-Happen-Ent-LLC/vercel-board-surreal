@@ -1,0 +1,6 @@
+# Everything in this repo is owned by the org owners.
+# NOTE (2026-12-13): `gh api orgs/Make-It-Happen-Ent-LLC/teams` returned `[]` — no
+# `owners` team (or any team) exists yet, and the org's only member is its owner.
+# The `@makeithappenentllc` fallback below is that org owner, so review requests
+# resolve today. When an `owners` team is created, drop the fallback user.
+* @Make-It-Happen-Ent-LLC/owners @makeithappenentllc

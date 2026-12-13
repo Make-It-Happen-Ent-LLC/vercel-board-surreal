@@ -1,3 +1,126 @@
+# This checkout: board-surreal production app — read first
+
+This is a production checkout, not just the upstream `@vercel/board` package. Read this
+section first, then read the upstream `# agents guide` below it, which still applies in
+full. If this section and the upstream guide ever disagree on package behavior, the code
+and the upstream guide win; if they disagree on where this repo deploys or how it is
+checked in CI, this section wins.
+
+## Repo map
+
+| Path | What it is |
+| --- | --- |
+| `packages/board` | `@vercel/board`: `board()`, its backends (incl. SurrealDB), and the `vb`/`board` CLI. Start at [SPEC.md](./SPEC.md). |
+| `surreal-vercel/` | The deployed Next.js app (Vercel project `board-surreal`), incl. the board UI and the MCP server at the `/mcp` route. Standalone npm app with its own lockfile; **not** in the pnpm workspace. |
+| `surreal-runtime/` | Scripts and Port setup around a locally/staging served board on SurrealDB (`start-board.sh`, `board.sh`, `staging/`, `port/`). |
+| `apps/` | Standalone apps shipped from this repo (currently `apps/preview-publisher`). |
+| `templates/` | Forkable templates (`factory/`, `postgres/`, `swarm/`). Keep `templates/swarm` generic per the upstream guide below. |
+
+## Paired systems
+
+- **GitHub:** org `Make-It-Happen-Ent-LLC`, repo `Make-It-Happen-Ent-LLC/vercel-board-surreal`.
+- **Vercel:** team `make-it-happen-ent-llc`, project `board-surreal`; project root
+  directory is `surreal-vercel/`; production branch is `main`.
+- Local link (run **inside `surreal-vercel/`**):
+
+  ```bash
+  vercel link --yes --team make-it-happen-ent-llc --project board-surreal
+  ```
+
+## Dev / verify commands (exact)
+
+Root (board package, per the upstream guide below):
+
+```bash
+pnpm install
+pnpm check     # build + typecheck + test (all workspace packages)
+pnpm test      # board package tests: unit, in-process server, CLI end to end
+```
+
+Deployed app (standalone; run inside `surreal-vercel/`):
+
+```bash
+cd surreal-vercel
+npm ci
+npm run check  # typecheck + production build (what CI runs as the app build)
+```
+
+If your change touches both areas, run both. A change to `surreal-vercel/` that does not
+also change `packages/board` still needs the app check; a change to `packages/board` that
+the app vendors needs `npm run check` too, and CI fails if the generated board UI
+(`surreal-vercel/lib/board-ui.generated.ts`) is stale — regenerate by running
+`npm run build` in `surreal-vercel/` and committing the result.
+
+## Branch / PR rules
+
+- **Never push to `main` directly.** Branch as `chore/<slug>`, `feat/<slug>`, or
+  `fix/<slug>`, and land every change by PR to `main`.
+- **PR title/body:** follow `pr titles and descriptions` in the upstream guide below
+  (`<type>(<area>): <what it does>`, imperative, ~60 chars; the four
+  Users / Protocol-backends / Performance-IO / Tests bullets, each `none` when nothing
+  applies). The template at `.github/pull_request_template.md` must be filled, not emptied.
+- **Required evidence:** paste the exact commands you ran and their real (trimmed) output
+  in the PR — a claim without the run behind it does not count.
+- **Merge gate (by convention, see Protection status):** merge only when all of these
+  pass on the PR head — `check` (`.github/workflows/check.yml`), the Surreal Vercel app
+  build (`build (typecheck + production build)` in
+  `.github/workflows/surreal-vercel.yml`), and the Vercel preview deployment. The
+  `audit (production dependencies, reporting)` job is reporting-only
+  (known unfixed upstream advisories in the vendored dependency chain) and does not gate a merge.
+
+## Deploy flow
+
+- Merge to `main` → Vercel production deployment of `board-surreal`
+  (<https://board-surreal.vercel.app>), project root `surreal-vercel/`.
+- Pull request → Vercel preview deployment for that PR.
+- MCP is the `/mcp` route of this same deployment. There is no separate MCP project;
+  do not create or link one.
+
+## Secrets / env
+
+- Never print, paste, commit, or log a secret value (tokens, `SURREAL_*` credentials,
+  Descope keys, Blob/Queue tokens). Name the variable, never its value.
+- `.env*` files are gitignored — keep it that way; local env belongs in ignored files
+  such as `surreal-vercel/.env.local` (see `surreal-vercel/README.md` for variable names).
+- **Preview must NOT use production `SURREAL_*` / Descope values.** That separation is
+  still in progress: check which values a preview deployment would get before deploying
+  preview-sensitive changes, and do not point a preview at the production database or
+  production Descope project.
+
+## Protection status
+
+This repo is **public** (open-source board + SurrealDB backend), and branch
+protection on `main` is **active** (verified via the API). Required status
+checks, exactly: `check`, `build (typecheck + production build)`
+(`strict=true`). Also set: `dismiss_stale_reviews=true`,
+`required_approving_review_count=0`, `require_code_owner_reviews=false`,
+`required_conversation_resolution=true`, `allow_force_pushes=false`,
+`allow_deletions=false`.
+
+`enforce_admins=false` is deliberate: it is the sole admin's escape hatch if a
+required check breaks spuriously. It is not a license to bypass — agents must
+still treat both contexts (and a passing Vercel preview) as required before
+merging; only the admin can use the hatch, and only when a check is genuinely
+stuck. The `audit` job stays reporting-only and is not a required context.
+
+`CODEOWNERS` lists `@Make-It-Happen-Ent-LLC/owners` plus the org owner
+`@makeithappenentllc` as fallback; the fallback stays until an `owners` team
+exists (see `CODEOWNERS`).
+
+## First 5 minutes (fresh clone)
+
+```bash
+git config core.hooksPath .githooks   # enable the pre-push guardrail in this repo
+pnpm install                          # root / board package
+cd surreal-vercel && npm ci           # deployed app (standalone lockfile)
+npm run check                         # app typecheck + build; if you touched the
+                                      # board package, also run `pnpm check` at root
+```
+
+Then confirm you are on a `chore|feat|fix/<slug>` branch (never `main`) before editing.
+
+---
+
 # agents guide
 
 board is one npm package, `@vercel/board` (`packages/board`): `board()`, the handle that
