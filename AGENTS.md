@@ -89,12 +89,23 @@ the app vendors needs `npm run check` too, and CI fails if the generated board U
 
 ## Protection status
 
-Branch protection is **not** enforced by the GitHub API on this private repo: the
-protection endpoint returns HTTP 403,
-`Upgrade to GitHub Pro or make this repository public to enable this feature.`
-Until that plan gate lifts, required checks are by convention only — `check` +
-`build (typecheck + production build)` + Vercel preview (above), the filled PR template,
-and the `.githooks/pre-push` guardrail. Do not treat a green merge button as a gate.
+This repo is **public** (open-source board + SurrealDB backend), and branch
+protection on `main` is **active** (verified via the API). Required status
+checks, exactly: `check`, `build (typecheck + production build)`
+(`strict=true`). Also set: `dismiss_stale_reviews=true`,
+`required_approving_review_count=0`, `require_code_owner_reviews=false`,
+`required_conversation_resolution=true`, `allow_force_pushes=false`,
+`allow_deletions=false`.
+
+`enforce_admins=false` is deliberate: it is the sole admin's escape hatch if a
+required check breaks spuriously. It is not a license to bypass — agents must
+still treat both contexts (and a passing Vercel preview) as required before
+merging; only the admin can use the hatch, and only when a check is genuinely
+stuck. The `audit` job stays reporting-only and is not a required context.
+
+`CODEOWNERS` lists `@Make-It-Happen-Ent-LLC/owners` plus the org owner
+`@makeithappenentllc` as fallback; the fallback stays until an `owners` team
+exists (see `CODEOWNERS`).
 
 ## First 5 minutes (fresh clone)
 
