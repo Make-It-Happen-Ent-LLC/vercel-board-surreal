@@ -1,0 +1,36 @@
+#!/bin/sh
+# Agent-runbook pre-push guardrail (see "First 5 minutes" in AGENTS.md).
+# Fast by design: typecheck the deployed app when its deps are installed, and
+# point at the full check. Full validation (`pnpm check`) is too long for a hook.
+
+root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+
+if [ -d "$root/surreal-vercel/node_modules" ]; then
+    echo "pre-push: running surreal-vercel typecheck"
+    status=0
+    if command -v npm >/dev/null 2>&1; then
+        npm --prefix "$root/surreal-vercel" run typecheck || status=$?
+    else
+        status=127
+    fi
+    if [ "$status" -ne 0 ] && [ -f "$root/surreal-vercel/node_modules/.bin/tsc" ]; then
+        # Either npm could not start here (a shim Git's sh cannot run, e.g. on
+        # Windows) or the typecheck really failed. Re-run the typecheck
+        # script's own command directly and let its result decide: a real
+        # failure fails both runs, a startup failure only looks like one.
+        echo "pre-push: verifying with node_modules/.bin/tsc --noEmit directly"
+        status=0
+        (cd "$root/surreal-vercel" && ./node_modules/.bin/tsc --noEmit) || status=$?
+    fi
+    if [ "$status" -ne 0 ]; then
+        echo "pre-push: surreal-vercel typecheck failed; push blocked." >&2
+        echo "pre-push: fix with: npm --prefix surreal-vercel run typecheck" >&2
+        exit 1
+    fi
+else
+    echo "pre-push: surreal-vercel/node_modules not installed; skipping typecheck."
+    echo "pre-push: install with: cd surreal-vercel && npm ci"
+fi
+
+echo "pre-push: full validation before opening a PR: pnpm check (root)"
+exit 0
