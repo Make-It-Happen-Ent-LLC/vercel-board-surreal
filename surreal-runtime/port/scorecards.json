@@ -1,0 +1,96 @@
+[
+  {
+    "identifier": "board_task_hygiene",
+    "title": "Board task hygiene",
+    "blueprint": "board_task",
+    "levels": [
+      {
+        "title": "Basic",
+        "color": "paleBlue"
+      },
+      {
+        "title": "Bronze",
+        "color": "bronze"
+      },
+      {
+        "title": "Silver",
+        "color": "silver"
+      },
+      {
+        "title": "Gold",
+        "color": "gold"
+      }
+    ],
+    "rules": [
+      {
+        "identifier": "has_owner",
+        "title": "Task has an owner",
+        "level": "Bronze",
+        "query": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "relation": "owner",
+              "operator": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      {
+        "identifier": "open_or_evidenced",
+        "title": "Completed tasks link evidence (commit, PR or deployment)",
+        "level": "Silver",
+        "query": {
+          "combinator": "or",
+          "conditions": [
+            {
+              "property": "state",
+              "operator": "notIn",
+              "value": [
+                "completed"
+              ]
+            },
+            {
+              "property": "has_evidence",
+              "operator": "=",
+              "value": true
+            }
+          ]
+        }
+      },
+      {
+        "identifier": "blocked_has_reason",
+        "title": "Blocked tasks say why",
+        "level": "Silver",
+        "query": {
+          "combinator": "or",
+          "conditions": [
+            {
+              "property": "state",
+              "operator": "!=",
+              "value": "blocked"
+            },
+            {
+              "property": "blocked_reason",
+              "operator": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      {
+        "identifier": "has_contract",
+        "title": "Task points at an execution contract",
+        "level": "Gold",
+        "query": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "relation": "contract",
+              "operator": "isNotEmpty"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

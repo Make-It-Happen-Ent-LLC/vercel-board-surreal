@@ -1,0 +1,269 @@
+{
+  "_note": "PATCH /v1/blueprints/{id}/permissions per key. Only the sync's machine credential (Admin) writes board entities; people read. Moderators may set a task's contract. Board stays the source of truth: Port edits to board-owned fields would be overwritten by the next sync.",
+  "board_actor": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_actor-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  },
+  "board_channel": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_channel-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  },
+  "board_commit": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_commit-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  },
+  "board_pull_request": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_pull_request-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  },
+  "board_task": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_task-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  },
+  "board_message": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_message-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  },
+  "board_schedule": {
+    "entities": {
+      "read": {
+        "roles": [
+          "Admin",
+          "Member",
+          "board_schedule-moderator"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "register": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "unregister": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      },
+      "update": {
+        "roles": [
+          "Admin"
+        ],
+        "users": [],
+        "teams": [],
+        "ownedByTeam": false
+      }
+    }
+  }
+}

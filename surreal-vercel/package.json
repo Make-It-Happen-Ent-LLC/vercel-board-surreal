@@ -1,0 +1,26 @@
+{
+  "name": "board-surreal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@vercel/board": "file:./vendor/vercel-board-surreal-0.57.0-b.tgz",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/queue": "^0.11.0",
+    "surrealdb": "2.2.2",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@surrealdb/node": "3.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.9.0"
+  }
+}

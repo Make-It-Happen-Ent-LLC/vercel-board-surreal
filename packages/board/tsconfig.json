@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "test", "scripts/migrate-to-surreal.ts", "tsdown.config.ts", "vitest.config.ts"]
+}

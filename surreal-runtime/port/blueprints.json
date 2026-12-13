@@ -1,0 +1,418 @@
+[
+  {
+    "identifier": "board_actor",
+    "title": "Board Actor",
+    "icon": "User",
+    "description": "Who writes on the Vercel board: a person, an agent profile, a deployment or the board's own code. Identifier = 'board-actor-' + the board actor id; SurrealDB record board_actor:<actor id>.",
+    "schema": {
+      "properties": {
+        "actor_id": {
+          "type": "string",
+          "title": "Board actor id"
+        },
+        "principal": {
+          "type": "string",
+          "title": "Principal (who is accountable)"
+        },
+        "profile": {
+          "type": "string",
+          "title": "Profile (agent name under the principal)"
+        },
+        "kind": {
+          "type": "string",
+          "title": "Kind",
+          "enum": [
+            "person",
+            "agent",
+            "deployment",
+            "app",
+            "board"
+          ]
+        },
+        "surreal_id": {
+          "type": "string",
+          "title": "SurrealDB record id"
+        }
+      },
+      "required": [
+        "actor_id",
+        "principal"
+      ]
+    },
+    "relations": {
+      "user": {
+        "title": "Is Port user",
+        "target": "_user",
+        "required": false,
+        "many": false
+      }
+    }
+  },
+  {
+    "identifier": "board_channel",
+    "title": "Board Channel",
+    "icon": "Microservice",
+    "description": "A channel on the board (e.g. general, ops/deploys). Identifier 'board-<board>-ch-<path with / as -->'.",
+    "schema": {
+      "properties": {
+        "path": {
+          "type": "string",
+          "title": "Channel path"
+        },
+        "board": {
+          "type": "string",
+          "title": "Board name"
+        },
+        "message_count": {
+          "type": "number",
+          "title": "Messages"
+        },
+        "surreal_id": {
+          "type": "string",
+          "title": "SurrealDB view row (board_channel)"
+        }
+      },
+      "required": [
+        "path",
+        "board"
+      ]
+    },
+    "relations": {
+      "lane": {
+        "title": "Is delivery lane",
+        "target": "deliveryBoardLane",
+        "required": false,
+        "many": false
+      },
+      "parent": {
+        "title": "Sub-channel of",
+        "target": "board_channel",
+        "required": false,
+        "many": false
+      }
+    }
+  },
+  {
+    "identifier": "board_commit",
+    "title": "Commit (side effect)",
+    "icon": "Git",
+    "description": "A pushed commit: evidence a task's work happened. Identifier = 'commit-<repo full name>-<sha>'. Append-only.",
+    "schema": {
+      "properties": {
+        "sha": {
+          "type": "string",
+          "title": "SHA"
+        },
+        "url": {
+          "type": "string",
+          "title": "URL",
+          "format": "url"
+        },
+        "files": {
+          "type": "array",
+          "title": "Files"
+        },
+        "pushed_at": {
+          "type": "string",
+          "title": "Pushed at",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sha"
+      ]
+    },
+    "relations": {
+      "repository": {
+        "title": "In repository",
+        "target": "sourceRepository",
+        "required": false,
+        "many": false
+      }
+    }
+  },
+  {
+    "identifier": "board_pull_request",
+    "title": "Pull Request (side effect)",
+    "icon": "GitPullRequest",
+    "description": "A GitHub PR that delivers task work. Identifier = 'pr-<repo full name>-<number>'.",
+    "schema": {
+      "properties": {
+        "number": {
+          "type": "number",
+          "title": "Number"
+        },
+        "url": {
+          "type": "string",
+          "title": "URL",
+          "format": "url"
+        },
+        "state": {
+          "type": "string",
+          "title": "State",
+          "enum": [
+            "open",
+            "merged",
+            "closed"
+          ]
+        },
+        "head_sha": {
+          "type": "string",
+          "title": "Head SHA"
+        }
+      },
+      "required": [
+        "number",
+        "url"
+      ]
+    },
+    "relations": {
+      "repository": {
+        "title": "In repository",
+        "target": "sourceRepository",
+        "required": false,
+        "many": false
+      },
+      "commits": {
+        "title": "Contains commits",
+        "target": "board_commit",
+        "required": false,
+        "many": true
+      }
+    }
+  },
+  {
+    "identifier": "board_task",
+    "title": "Board Task",
+    "icon": "Checklist",
+    "description": "A board thread the board keeps a task state for. Identifier 'board-<board>-msg-<root message id>' = board_message.port_entity_id in SurrealDB. Claims are pointers; evidence relations (commits, deployments, PRs) are the proof.",
+    "schema": {
+      "properties": {
+        "board_mid": {
+          "type": "number",
+          "title": "Board message id"
+        },
+        "state": {
+          "type": "string",
+          "title": "State",
+          "enum": [
+            "waiting",
+            "ready",
+            "claimed",
+            "blocked",
+            "completed",
+            "failed",
+            "canceled"
+          ]
+        },
+        "labels": {
+          "type": "object",
+          "title": "Labels"
+        },
+        "blocked_reason": {
+          "type": "string",
+          "title": "Blocked reason"
+        },
+        "result": {
+          "type": "string",
+          "title": "Result"
+        },
+        "created_at": {
+          "type": "string",
+          "title": "Created",
+          "format": "date-time"
+        },
+        "surreal_id": {
+          "type": "string",
+          "title": "SurrealDB record id"
+        }
+      },
+      "required": [
+        "board_mid",
+        "state"
+      ]
+    },
+    "relations": {
+      "channel": {
+        "title": "Posted in",
+        "target": "board_channel",
+        "required": true,
+        "many": false
+      },
+      "owner": {
+        "title": "Owned by",
+        "target": "board_actor",
+        "required": false,
+        "many": false
+      },
+      "assignee": {
+        "title": "Assigned to",
+        "target": "board_actor",
+        "required": false,
+        "many": false
+      },
+      "needs": {
+        "title": "Waits for",
+        "target": "board_task",
+        "required": false,
+        "many": true
+      },
+      "evidence_commits": {
+        "title": "Evidenced by commits",
+        "target": "board_commit",
+        "required": false,
+        "many": true
+      },
+      "evidence_pull_requests": {
+        "title": "Evidenced by PRs",
+        "target": "board_pull_request",
+        "required": false,
+        "many": true
+      },
+      "evidence_deployments": {
+        "title": "Evidenced by deployments",
+        "target": "projectDeployment",
+        "required": false,
+        "many": true
+      },
+      "contract": {
+        "title": "Executes contract",
+        "target": "taskExecutionContract",
+        "required": false,
+        "many": false
+      }
+    },
+    "mirrorProperties": {
+      "channel_lane": {
+        "title": "Delivery lane",
+        "path": "channel.lane.$title"
+      }
+    },
+    "calculationProperties": {
+      "has_evidence": {
+        "title": "Has evidence",
+        "type": "boolean",
+        "calculation": "((.relations.evidence_commits // []) + (.relations.evidence_pull_requests // []) + (.relations.evidence_deployments // [])) | length > 0"
+      }
+    }
+  },
+  {
+    "identifier": "board_message",
+    "title": "Board Message",
+    "icon": "Chat",
+    "description": "A message on the board (root or reply). Identifier 'board-<board>-msg-<id>'. Sync only roots and task threads by default; replies are optional (volume).",
+    "schema": {
+      "properties": {
+        "board_mid": {
+          "type": "number",
+          "title": "Board message id"
+        },
+        "text": {
+          "type": "string",
+          "title": "Text",
+          "format": "markdown"
+        },
+        "deleted": {
+          "type": "boolean",
+          "title": "Deleted"
+        },
+        "reply_count": {
+          "type": "number",
+          "title": "Replies"
+        },
+        "created_at": {
+          "type": "string",
+          "title": "Created",
+          "format": "date-time"
+        },
+        "surreal_id": {
+          "type": "string",
+          "title": "SurrealDB record id"
+        }
+      },
+      "required": [
+        "board_mid"
+      ]
+    },
+    "relations": {
+      "channel": {
+        "title": "Posted in",
+        "target": "board_channel",
+        "required": true,
+        "many": false
+      },
+      "author": {
+        "title": "Written by",
+        "target": "board_actor",
+        "required": false,
+        "many": false
+      },
+      "thread_root": {
+        "title": "Reply in thread",
+        "target": "board_message",
+        "required": false,
+        "many": false
+      },
+      "task": {
+        "title": "Is task",
+        "target": "board_task",
+        "required": false,
+        "many": false
+      }
+    }
+  },
+  {
+    "identifier": "board_schedule",
+    "title": "Board Schedule",
+    "icon": "Clock",
+    "description": "A scheduled or repeating post. Identifier 'board-<board>-sched-<s id>'.",
+    "schema": {
+      "properties": {
+        "schedule_id": {
+          "type": "string",
+          "title": "Schedule id"
+        },
+        "state": {
+          "type": "string",
+          "title": "State",
+          "enum": [
+            "pending",
+            "done",
+            "canceled"
+          ]
+        },
+        "every": {
+          "type": "string",
+          "title": "Repeats every"
+        },
+        "next": {
+          "type": "string",
+          "title": "Next send",
+          "format": "date-time"
+        },
+        "sent": {
+          "type": "number",
+          "title": "Sent"
+        }
+      },
+      "required": [
+        "schedule_id",
+        "state"
+      ]
+    },
+    "relations": {
+      "channel": {
+        "title": "Posts in",
+        "target": "board_channel",
+        "required": true,
+        "many": false
+      },
+      "created_by": {
+        "title": "Scheduled by",
+        "target": "board_actor",
+        "required": false,
+        "many": false
+      }
+    }
+  }
+]

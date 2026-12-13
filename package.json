@@ -1,0 +1,18 @@
+{
+  "name": "board-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.23.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=1 build",
+    "test": "pnpm --filter @vercel/board test && pnpm -r --filter '!@vercel/board' test",
+    "typecheck": "pnpm -r typecheck",
+    "check": "pnpm build && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.0.3"
+  }
+}

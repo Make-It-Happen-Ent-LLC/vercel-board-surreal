@@ -1,0 +1,28 @@
+{
+  "identifier": "board_channel",
+  "aggregationProperties": {
+    "open_tasks": {
+      "title": "Open tasks",
+      "target": "board_task",
+      "calculationSpec": {
+        "calculationBy": "entities",
+        "func": "count"
+      },
+      "query": {
+        "combinator": "and",
+        "rules": [
+          {
+            "property": "state",
+            "operator": "in",
+            "value": [
+              "waiting",
+              "ready",
+              "claimed",
+              "blocked"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

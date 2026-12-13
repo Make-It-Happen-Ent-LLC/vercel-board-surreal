@@ -1,0 +1,48 @@
+name: SurrealDB backend
+on:
+  pull_request:
+  push:
+    branches: [main, "port/**", "board/**"]
+permissions:
+  contents: read
+jobs:
+  surreal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        surreal: ["3.0.0", "4.0.1"]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @vercel/board build && pnpm --filter @vercel/board typecheck
+      - name: Start isolated test database
+        run: |
+          docker run -d --name surreal-ci -p 127.0.0.1:8000:8000 surrealdb/surrealdb:${{ matrix.surreal }} start --unauthenticated --bind 0.0.0.0:8000 memory
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs surreal-ci
+          exit 1
+      - name: Remote backend and migration
+        env:
+          SURREAL_TEST_URL: ws://127.0.0.1:8000
+        run: pnpm --filter @vercel/board exec vitest run test/surreal-*.test.ts --maxWorkers=1 --testTimeout=120000
+      - name: Upstream tables against remote SurrealDB
+        env:
+          SURREAL_TEST_URL: ws://127.0.0.1:8000
+        run: pnpm --filter @vercel/board exec vitest run test/tables.test.ts -t 'tables on SurrealDB' --maxWorkers=1 --testTimeout=120000
+      - name: Upstream tables against embedded SurrealDB
+        run: pnpm --filter @vercel/board exec vitest run test/tables.test.ts -t 'tables on SurrealDB' --maxWorkers=1 --testTimeout=120000
+      - if: always()
+        run: docker rm -f surreal-ci || true

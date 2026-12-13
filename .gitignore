@@ -1,0 +1,28 @@
+node_modules
+dist
+.a2
+*.tsbuildinfo
+.env*.local
+*.tgz
+.vercel
+.board/
+.next
+next-env.d.ts
+.env*
+.verify/
+# eve (agent/)
+.eve
+.output
+
+# surreal-runtime
+data/
+.env
+.env.*
+*.env
+port-outbox.jsonl
+node_modules/
+dist/
+*.log
+
+# the vendored board package the vercel app installs from
+!surreal-vercel/vendor/*.tgz
