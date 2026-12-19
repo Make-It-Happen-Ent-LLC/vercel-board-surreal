@@ -12,7 +12,10 @@ export const SLACK_TO_BOARD = {
 export function parseSlackEvent(payload) {
   if (!payload || payload.type === "url_verification") return { kind: "challenge", challenge: payload?.challenge };
   const e = payload.event || {};
-  if (e.bot_id || e.subtype) return { kind: "ignore", reason: "bot-or-subtype" };
+  // Agent-to-agent: Dot/Factory/Swarm bots may mention Muse; ignore only
+  // Muse's own bot/user (loop guard) and message subtypes (joins/edits).
+  if (e.bot_id === "B0CUAJKK4H2" || e.user === "U0CU4UE4NEA") return { kind: "ignore", reason: "self" };
+  if (e.subtype) return { kind: "ignore", reason: "subtype" };
   if (e.type === "app_mention" || (e.type === "message" && e.channel_type === "im")) {
     const text = String(e.text || "").replace(/<@[A-Z0-9]+>/g, "").trim();
     if (!text) return { kind: "ignore", reason: "empty" };
