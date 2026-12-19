@@ -9,7 +9,7 @@ documented Board HTTP API (`/api/board`) with the official MCP TypeScript SDK
   (the `/mcp` rewrite works but intermittently hits Vercel bot challenge from
   datacenter IPs; `/api/mcp` is canonical)
 - **Board UI (Port iframe / MCP Apps resource):** `https://board-mcp-orpin.vercel.app/ui`
-  CSP `frame-ancestors 'self' https://app.getport.io https://*.getport.io`,
+  CSP `frame-ancestors 'self' https://app.port.io https://*.port.io https://app.getport.io https://*.getport.io`,
   no `X-Frame-Options`. Embedded on Port ★ Board Live
   (`https://app.getport.io/org_rNq4tjSc8DXL1ceL/board_live`, widget `board-ui`).
   UI asks for the MCP token once, stores it in browser localStorage only;
