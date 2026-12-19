@@ -71,7 +71,8 @@ export const team = board({
         if (message.labels?.["board.task"]) return; // already a task
         if (event.type === "labels.changed" && !event.payload.set["tag.agent-ready"]) return;
         if (event.type !== "labels.changed" && !(event.type === "message.posted" && message.re === null)) return;
-        await board.tasks.create({ re: root }, { labels: {
+        await board.tasks.create({ re: root });
+        await board.label(root, { set: {
           repo: "Make-It-Happen-Ent-LLC/dj-ys-official",
           project: "dj-ys",
           step: "fix",
