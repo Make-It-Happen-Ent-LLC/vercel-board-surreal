@@ -39,12 +39,14 @@ export const team = board({
     })),
     // Slack mirror via Vercel Connect connector slack/board-surreal-ops, triggers
     // forwarded to /api/board/webhooks/slack. Slack channels map to same-named
-    // client board channels; invite the app to each Slack channel it syncs.
+    // client board channels, mapped by Slack channel ID (official: IDs survive
+    // renames and need no cached name listing; a name listing cached before a
+    // channel existed drops its inbound events). Invite the app to each channel.
     slack: slack("slack/board-surreal-ops", channels({
-      "#skys-the-limit": "skys-the-limit",
-      "#dj-ys": "dj-ys",
-      "#mic-drop-entertainment": "mic-drop-entertainment",
-      "#make-it-happen": "make-it-happen",
+      "C0CTXFJ56G3": "skys-the-limit", // #skys-the-limit,
+      "C0CUY414SSU": "dj-ys", // #dj-ys,
+      "C0CTYDVV7C5": "mic-drop-entertainment", // #mic-drop-entertainment,
+      "C0CTXG06RA7": "make-it-happen", // #make-it-happen,
       "#board-factory-rsi": "project-board-factory/rsi",
     })),
   },
