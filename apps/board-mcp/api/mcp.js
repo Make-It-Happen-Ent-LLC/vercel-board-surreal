@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import { SubscribeRequestSchema, UnsubscribeRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { authorized, boardFetch, profileFor } from "../lib/board.js";
 import { SubscriptionManager, resourcePath } from "../lib/events.js";
-import { UI_HTML } from "../lib/ui-html.js";
+import { renderUiHtml } from "../lib/ui-html.js";
 import { activitySnapshot } from "../lib/activity.js";
 
 const ok = (data) => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }] });
@@ -301,7 +301,7 @@ function buildServer(headerProfile) {
     description: "MCP Apps UI for the self-hosted board (channels, threads, tasks)",
     mimeType: "text/html;profile=mcp-app",
   }, async (uri) => ({
-    contents: [{ uri: uri.href, mimeType: "text/html;profile=mcp-app", text: UI_HTML }],
+    contents: [{ uri: uri.href, mimeType: "text/html;profile=mcp-app", text: renderUiHtml() }],
   }));
 
   // ---- prompts ----

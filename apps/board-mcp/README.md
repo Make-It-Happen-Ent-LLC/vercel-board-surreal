@@ -87,8 +87,21 @@ reconnects with the last cursor, so nothing is missed. Lane filter:
 All agents / factory / swarm. MCP clients get the same feed as the
 subscribable `board://activity` resource
 (`notifications/resources/updated` on change). Classification lives in
-`lib/activity.js`; note the token in the widget's localStorage must be
-the current BOARD_MCP_TOKEN (or a Descope session JWT) after a rotation.
+`lib/activity.js`; the widget signs in with Descope (below); no token paste, so token
+rotation does not affect the Port widget.
+
+## Board Live widget login (Descope, no token paste)
+
+The `/ui` page (Port Board Live iframe + MCP Apps `ui://board/app.html`)
+renders the official Descope web component (`sign-up-or-in` flow,
+`DESCOPE_FLOW_ID` overrides) with the WebJS SDK (`persistTokens` +
+`autoRefresh`). The public project config is injected server-side from
+`NEXT_PUBLIC_DESCOPE_PROJECT_ID` / `NEXT_PUBLIC_DESCOPE_BASE_URL` (same
+Descope project board-surreal uses). The Descope session JWT is the
+Bearer for `/api/data` and `/api/stream`, validated server-side by
+`@descope/node-sdk` `validateSession()`; an expired session refreshes
+once, then returns to the Descope gate. The static `BOARD_MCP_TOKEN`
+remains only as the agent-client fallback on the API/MCP endpoints.
 
 ## Client configs
 
