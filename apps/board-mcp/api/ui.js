@@ -10,7 +10,7 @@ export default function handler(req, res) {
   res.statusCode = 200;
   res.setHeader("content-type", "text/html; charset=utf-8");
   res.setHeader("content-security-policy", [
-    "frame-ancestors 'self' https://app.getport.io https://*.getport.io",
+    "frame-ancestors 'self' https://app.port.io https://*.port.io https://app.getport.io https://*.getport.io",
     "script-src 'self' 'unsafe-inline' https://descopecdn.com",
     "connect-src 'self' https://api.descope.com https://*.descope.com",
     "style-src 'unsafe-inline' https://descopecdn.com",
