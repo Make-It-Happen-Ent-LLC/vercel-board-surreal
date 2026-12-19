@@ -23,6 +23,14 @@ export const RUNTIME = { "@earendil-works/pi-coding-agent": "1.5.2", "@vercel/bo
 const IMAGE = "vercel/sandbox/node:24";
 const TAG = "swarm";
 
+/**
+ * Sandbox spend caps (2026-12-19 emergency): 1 vCPU = 2048MB provisioned memory (2 vCPUs was
+ * 4096MB and burned ~$10/hr across respawning sessions), and no sandbox lives over 10 minutes.
+ * Every create/fork below goes through these; there is no other size or timeout.
+ */
+export const SANDBOX_VCPUS = 1;
+export const SANDBOX_TIMEOUT_MS = 10 * 60_000;
+
 /** What stands in for a credential inside a sandbox, where a tool insists on having one. */
 const PLACEHOLDER = "set-by-the-network-policy";
 
@@ -86,7 +94,8 @@ export async function baseSandbox(say: (text: string) => Promise<void> = async (
     name,
     image: IMAGE,
     persistent: true,
-    timeout: 15 * 60_000,
+    timeout: SANDBOX_TIMEOUT_MS,
+    resources: { vcpus: SANDBOX_VCPUS },
     networkPolicy: { allow: { "registry.npmjs.org": [] } },
     tags: { app: TAG, role: "base" },
   });
@@ -177,8 +186,8 @@ function forkSource(slug: string, repo: string, token: string, base: string) {
     sourceSandbox: base,
     name: sourceName(slug),
     persistent: true,
-    timeout: 30 * 60_000,
-    resources: { vcpus: 2 },
+    timeout: SANDBOX_TIMEOUT_MS,
+    resources: { vcpus: SANDBOX_VCPUS },
     networkPolicy: { allow: { ...github(repo, token), "*": [] } },
     tags: { app: TAG, run: slug, role: "source" },
   });
@@ -239,21 +248,27 @@ export async function startAgent(slug: string, n: number, runner: RunnerConfig, 
     // again after its agent left is in a later window.
     name: `${agentPrefix(slug)}${n}-${Math.floor(Date.now() / STARTING_MS).toString(36)}`,
     persistent: false,
-    timeout: opts.timeoutMs,
-    resources: { vcpus: 2 },
+    timeout: Math.min(opts.timeoutMs, SANDBOX_TIMEOUT_MS),
+    resources: { vcpus: SANDBOX_VCPUS },
     networkPolicy: policy,
     tags: { app: TAG, run: slug, role: "agent" },
   });
-  await sandbox.writeFiles([{ path: SANDBOX.config, content: JSON.stringify(runner) }]);
-  const home = `${SANDBOX.state}/home`;
-  // What the runner prints goes to a file in the sandbox too, for whoever needs to see why an agent stopped.
-  await sandbox.runCommand({
-    cmd: "sh",
-    args: ["-c", `node runner.ts >> ${SANDBOX.state}/runner.log 2>&1`],
-    cwd: SANDBOX.dir,
-    env: { ...env, AI_GATEWAY_API_KEY: PLACEHOLDER, HOME: home, XDG_CONFIG_HOME: `${home}/.config`, NODE_NO_WARNINGS: "1" },
-    detached: true,
-  });
+  try {
+    await sandbox.writeFiles([{ path: SANDBOX.config, content: JSON.stringify(runner) }]);
+    const home = `${SANDBOX.state}/home`;
+    // What the runner prints goes to a file in the sandbox too, for whoever needs to see why an agent stopped.
+    await sandbox.runCommand({
+      cmd: "sh",
+      args: ["-c", `node runner.ts >> ${SANDBOX.state}/runner.log 2>&1`],
+      cwd: SANDBOX.dir,
+      env: { ...env, AI_GATEWAY_API_KEY: PLACEHOLDER, HOME: home, XDG_CONFIG_HOME: `${home}/.config`, NODE_NO_WARNINGS: "1" },
+      detached: true,
+    });
+  } catch (error) {
+    // A half-started agent must not idle at full provisioned memory until its timeout.
+    await sandbox.delete().catch(() => sandbox.stop().catch(() => {}));
+    throw error;
+  }
   return sandbox.name;
 }
 
@@ -289,7 +304,7 @@ export async function agents(slug: string): Promise<{ name: string; n: number }[
         const sandbox = await Sandbox.get({ name });
         const check = await sandbox.runCommand({ cmd: "sh", args: ["-c", `pid=$(cat ${SANDBOX.pid}) && test -n "$pid" && test -d "/proc/$pid"`] });
         if (check.exitCode === 0) return true;
-        await sandbox.stop();
+        await sandbox.delete().catch(() => sandbox.stop().catch(() => {}));
         return false;
       } catch {
         // One that can't be asked is left as it is: stopping an agent mid-task costs more than counting one too many.
@@ -310,9 +325,15 @@ export async function refresh(up: { name: string; n: number }[], scope: Scope): 
   );
 }
 
-/** Stops sandboxes by name. One that's already gone is fine. */
+/** Stops and deletes sandboxes by name. One that's already gone is fine. */
 export async function stop(names: string[]): Promise<void> {
-  await Promise.allSettled(names.map(async (name) => (await Sandbox.get({ name })).stop()));
+  await Promise.allSettled(
+    names.map(async (name) => {
+      const sandbox = await Sandbox.get({ name });
+      await sandbox.stop().catch(() => {});
+      await sandbox.delete().catch(() => {});
+    }),
+  );
 }
 
 /**

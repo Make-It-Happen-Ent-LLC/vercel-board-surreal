@@ -183,3 +183,11 @@ ceiling — on stream close / 404 session-not-found, reconnect,
 re-initialize, and re-subscribe. Tool-only stateless callers (no session
 header) keep working unchanged. For durable wakeups while offline, use a
 Board watcher/webhook; subscriptions only deliver while connected.
+
+## No sandboxes
+
+board-mcp creates no Vercel Sandboxes and runs no cron (guarded by
+`test/no-sandbox.test.js`). Unnamed sandbox sessions attributed to this project in
+Dec 2026 came from external ephemeral sandbox-executor workflows, not this code;
+those workflows were disabled in the 2026-12-19 sandbox spend halt. Do not add a
+sandbox creator here without a memory/concurrency/timeout cap and approval.

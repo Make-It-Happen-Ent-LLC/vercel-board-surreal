@@ -38,7 +38,7 @@ test("a config holds every number to its range, and takes a GitHub URL for its r
   assert.equal(parsed.config.repo, "example/web");
   assert.equal(parsed.config.agents, MAX_AGENTS);
   assert.equal(parsed.config.budgetUsd, 0);
-  assert.equal(parsed.config.minutes, 240);
+  assert.equal(parsed.config.minutes, 10);
   assert.equal(parsed.config.scenario, "pipeline");
   assert.equal(parsed.config.title, "Find the security bugs in the API.");
 });
@@ -129,7 +129,7 @@ test("a pipeline queues one plan, and a plan becomes work tasks each with a revi
   const [plan, ...rest] = seed(config({ agents: 3 }), ["a.ts"]);
   assert.equal(rest.length, 0);
   assert.equal(plan!.labels?.[LABEL.role], "plan");
-  assert.match(plan!.text, /at most 6 tasks/);
+  assert.match(plan!.text, /at most 3 tasks/);
   const tasks = expand([
     { title: "Validate /users", brief: "zod on the body" },
     { title: "Validate /orders", brief: "zod on the query" },
@@ -237,8 +237,9 @@ test("a pipeline launches with its plan and one agent, and adds the plan's tasks
   );
   assert.equal(now.run.total, 5);
   assert.equal(now.run.settled, 1);
-  // Two ready, so two agents of three.
-  assert.deepEqual(notes.started.slice(1).map((runner) => runner.worker), ["agent-1", "agent-2"]);
+  // Concurrency is 1: one sequential agent for the ready work, not two at once. It may start
+  // because the planner settled a task since the last start (no-respawn gate).
+  assert.deepEqual(notes.started.slice(1).map((runner) => runner.worker), ["agent-1"]);
 
   // A second reconcile adds nothing twice.
   await reconcile(started.slug, board, boxes, { force: true });
@@ -255,7 +256,7 @@ test("a review run queues its areas, pushes nothing, and stops once its budget i
     now.tasks.map((task) => task.role),
     ["find", "verify", "find", "verify", "report"],
   );
-  assert.deepEqual(notes.write, [false, false]);
+  assert.deepEqual(notes.write, [false]);
 
   // An agent labels what its task has spent, mid-task, as the runner does at each renewal.
   await board.as("agent-1").label(now.tasks[0]!.id, { set: { [LABEL.cost]: "3.2" } });
@@ -422,7 +423,7 @@ test("what someone asks a running run for becomes its tasks, and an agent starts
     ["work", "ready", "Add a CHANGELOG entry for each change"],
     ["review", "waiting", "Review: Add a CHANGELOG entry for each change"],
   ]);
-  assert.ok(notes.started.length > before, "an agent starts for the new task at once");
+  assert.equal(notes.started.length, before, "concurrency 1: no second agent while one is up; the task queues for it");
   assert.ok((await board.thread(now.run.id)).replies.some((reply) => reply.text.includes("added from the page")));
 
   await stop(started.slug, board, boxes);
@@ -531,4 +532,15 @@ test("the live page names a task's holder by the agent's own profile", async () 
   const live = await liveSnapshot(board, "swarm/");
   assert.equal(live.tasks.find((entry) => entry.id === task.id)!.holder, "agent-42");
   await claim.release();
+});
+
+test("an agent that vanishes with nothing settled is not respawned (lease-expiry cap)", async () => {
+  const board = fresh();
+  const { boxes, notes, up } = fakeBoxes();
+  const started = await begin(config({ agents: 3 }), board);
+  await launch(started, board, boxes);
+  assert.equal(notes.started.length, 1);
+  up.clear();
+  await reconcile(started.slug, board, boxes, { force: true });
+  assert.equal(notes.started.length, 1, "no replacement sandbox is forked");
 });
