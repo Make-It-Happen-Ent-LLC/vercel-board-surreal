@@ -24,7 +24,7 @@ globalThis.fetch = (async () => new Response(JSON.stringify({ data: [] }))) as t
 
 const fresh = (): Board => makeBoard({ backend: local({ memory: true }) });
 const config = (over: Partial<Config> = {}): Config => {
-  const parsed = parseConfig({ ...DEFAULTS, repo: "acme/web", goal: "Add input validation to every API route.", ...over });
+  const parsed = parseConfig({ ...DEFAULTS, repo: "example/web", goal: "Add input validation to every API route.", ...over });
   if ("problem" in parsed) throw new Error(parsed.problem);
   return parsed.config;
 };
@@ -33,9 +33,9 @@ const zero = (): Record<State, number> => ({ waiting: 0, ready: 0, claimed: 0, b
 // ─── the form ───────────────────────────────────────────────────────────────
 
 test("a config holds every number to its range, and takes a GitHub URL for its repo", () => {
-  const parsed = parseConfig({ repo: "https://github.com/acme/web.git", goal: "Find the security bugs in the API.", model: "anthropic/claude-haiku-5.5", agents: 100_000, budgetUsd: "0", minutes: "100000" });
+  const parsed = parseConfig({ repo: "https://github.com/example/web.git", goal: "Find the security bugs in the API.", model: "anthropic/claude-haiku-5.5", agents: 100_000, budgetUsd: "0", minutes: "100000" });
   assert.ok("config" in parsed);
-  assert.equal(parsed.config.repo, "acme/web");
+  assert.equal(parsed.config.repo, "example/web");
   assert.equal(parsed.config.agents, MAX_AGENTS);
   assert.equal(parsed.config.budgetUsd, 1);
   assert.equal(parsed.config.minutes, 240);
@@ -69,7 +69,7 @@ test("agents start a batch at a time, and no new batch starts once the time is u
 });
 
 test("a config needs a repo, a goal, a model, and a budget or a time limit", () => {
-  const base = { repo: "acme/web", goal: "Find the security bugs in the API.", model: "openai/gpt-6", budgetUsd: 5 };
+  const base = { repo: "example/web", goal: "Find the security bugs in the API.", model: "openai/gpt-6", budgetUsd: 5 };
   assert.match((parseConfig({ ...base, repo: "not a repo" }) as { problem: string }).problem, /repo/);
   assert.match((parseConfig({ ...base, goal: "fix" }) as { problem: string }).problem, /what the swarm should do/);
   assert.match((parseConfig({ ...base, model: "gpt" }) as { problem: string }).problem, /model/);
@@ -203,7 +203,7 @@ test("a pipeline launches with its plan and one agent, and adds the plan's tasks
   // One ready task, one agent: the others aren't needed yet.
   assert.deepEqual(notes.started.map((runner) => runner.worker), ["agent-1"]);
   assert.equal(notes.started[0]!.channel, runChannel(started.slug));
-  assert.equal(notes.started[0]!.github, "acme/web");
+  assert.equal(notes.started[0]!.github, "example/web");
   assert.deepEqual(notes.write, [true]);
 
   // The planner finishes, as the runner would.
@@ -277,13 +277,13 @@ test("a launch that can't clone fails the run, says why, and tears down", async 
   const board = fresh();
   const { boxes, notes } = fakeBoxes();
   boxes.prepare = async () => {
-    throw new Error("cloning acme/web failed (exit 128):\nnot found");
+    throw new Error("cloning example/web failed (exit 128):\nnot found");
   };
   const started = await begin(config(), board);
   await launch(started, board, boxes);
   const failed = (await readRun(started.slug, board))!;
   assert.equal(failed.phase, "failed");
-  assert.equal(failed.note, "cloning acme/web failed (exit 128):");
+  assert.equal(failed.note, "cloning example/web failed (exit 128):");
   assert.equal(notes.torn, 1);
 });
 
@@ -291,15 +291,15 @@ test("a launch that can't clone fails the run, says why, and tears down", async 
 
 test("an agent works its own run's channel only, and GitHub's token goes on its repo's paths alone", () => {
   assert.equal(agentCan("r123"), "swarm/r123=read,post,react,label");
-  const allow = github("acme/web.js", "tkn");
+  const allow = github("example/web.js", "tkn");
   const rule = (allow["api.github.com"] as { match: { path: { regex: string } } }[])[0]!;
   const regex = new RegExp(rule.match.path.regex);
-  assert.ok(regex.test("/repos/acme/web.js/pulls"));
-  assert.ok(!regex.test("/repos/acme/webXjs/pulls"));
-  assert.ok(!regex.test("/repos/acme/other/pulls"));
+  assert.ok(regex.test("/repos/example/web.js/pulls"));
+  assert.ok(!regex.test("/repos/example/webXjs/pulls"));
+  assert.ok(!regex.test("/repos/example/other/pulls"));
   const git = new RegExp((allow["github.com"] as { match: { path: { regex: string } } }[])[0]!.match.path.regex);
-  assert.ok(git.test("/acme/web.js.git/info/refs"));
-  assert.ok(!git.test("/acme/other.git/info/refs"));
+  assert.ok(git.test("/example/web.js.git/info/refs"));
+  assert.ok(!git.test("/example/other.git/info/refs"));
 });
 
 test("the sandbox installs what package.json pins", () => {
@@ -318,7 +318,7 @@ function deps(over: Partial<Deps> = {}): Deps {
     connector: "github/swarm",
     host: "swarm.vercel.app",
     fetch: (async (url: string) => {
-      if (String(url).includes("/installation/repositories")) return Response.json({ total_count: 2, repositories: [{ full_name: "acme/web" }, { full_name: "acme/api" }] });
+      if (String(url).includes("/installation/repositories")) return Response.json({ total_count: 2, repositories: [{ full_name: "example/web" }, { full_name: "example/api" }] });
       if (String(url).includes("/graphql")) return Response.json({ data: { viewer: { login: "acme-swarm[bot]" } } });
       return new Response("", { status: 401 });
     }) as typeof fetch,
@@ -335,7 +335,7 @@ test("set up, the launcher offers the app's repos and knows where to add more", 
   assert.equal(result.open, false);
   if (result.open) return;
   assert.ok(result.steps.every((step) => step.tasks.every((task) => task.done)));
-  assert.deepEqual(result.found.repos, ["acme/api", "acme/web"]);
+  assert.deepEqual(result.found.repos, ["example/api", "example/web"]);
   assert.equal(result.found.install, "https://github.com/apps/acme-swarm/installations/new");
 });
 

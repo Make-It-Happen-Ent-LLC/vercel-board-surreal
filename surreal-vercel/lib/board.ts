@@ -2,7 +2,8 @@ import { board } from "@vercel/board";
 import { surreal } from "@vercel/board/backend-surreal";
 import { vercelBlob } from "@vercel/board/backend-surreal/blob-vercel";
 import { vercelQueues } from "@vercel/board/backend-surreal/scheduler-vercel";
-import { linear, teams } from "@vercel/board/sync-linear";
+import { linear } from "@vercel/board/sync-linear";
+import { github, repos } from "@vercel/board/sync-github";
 import { channels, slack } from "@vercel/board/sync-slack";
 
 // The board's log and tables live in SurrealDB (SURREAL_URL / SURREAL_NS / SURREAL_DB / SURREAL_USER /
@@ -23,15 +24,82 @@ export const backend = surreal({
 export const team = board({
   backend,
   sync: {
-    linear: linear("linear/board-surreal", teams({ STL: "skys-the-limit" })),
+    linear: linear("linear/board-surreal", async (sync) => {
+      if (sync.direction === "in") {
+        // Client routing: a Linear issue labeled `dj-ys` lands in the dj-ys
+        // client channel; everything else in this team is Sky's the Limit.
+        // (Comment events carry no labels; their thread is already placed.)
+        const labels = (sync.event as { raw?: { data?: { labels?: { name?: string }[] } } }).raw?.data?.labels ?? [];
+        const djys = labels.some((label) => label.name?.toLowerCase() === "dj-ys");
+        return void (await sync.import(djys ? "dj-ys" : "skys-the-limit"));
+      }
+      if (sync.target !== null) return sync.deliver();
+      if (sync.message.channel === "skys-the-limit" || sync.message.channel === "dj-ys") await sync.start("STL");
+    }),
+    // Factory GitHub sync lives in the board's own config (one board). Connector
+    // github/board-factory must be attached to board-surreal with trigger
+    // destination /api/board/webhooks/github. Onboarded repos only: the factory
+    // repo itself and DJ YS, into client/factory channels on this board.
+    github: github("github/board-factory", repos({
+      "Make-It-Happen-Ent-LLC/vercel-board-surreal": "project-board-factory/rsi",
+      "Make-It-Happen-Ent-LLC/dj-ys-official": "dj-ys",
+    })),
     // Slack mirror via Vercel Connect connector slack/board-surreal-ops, triggers
     // forwarded to /api/board/webhooks/slack. Slack channels map to same-named
-    // client board channels; invite the app to each Slack channel it syncs.
+    // client board channels, mapped by Slack channel ID (official: IDs survive
+    // renames and need no cached name listing; a name listing cached before a
+    // channel existed drops its inbound events). Invite the app to each channel.
     slack: slack("slack/board-surreal-ops", channels({
-      "#skys-the-limit": "skys-the-limit",
-      "#dj-ys": "dj-ys",
-      "#mic-drop-entertainment": "mic-drop-entertainment",
-      "#make-it-happen": "make-it-happen",
+      "C0CTXFJ56G3": "skys-the-limit", // #skys-the-limit,
+      "C0CUY414SSU": "dj-ys", // #dj-ys,
+      "C0CTYDVV7C5": "mic-drop-entertainment", // #mic-drop-entertainment,
+      "C0CTXG06RA7": "make-it-happen", // #make-it-happen,
+      "C0CU7RD8K0C" /* #board-factory-rsi */: "project-board-factory/rsi",
     })),
+  },
+  // DJ YS label watchers. Linear labels arrive as board labels `tag.<label>`
+  // (tag.agent-ready, tag.needs-review, tag.blocked-external). Labeling a
+  // DJ YS issue `agent-ready` in Linear makes its board thread a claimable
+  // task for Make-It-Happen-Ent-LLC/dj-ys-official, free model only.
+  watch: {
+    djys_agent_ready: {
+      tail: "dj-ys --label tag.agent-ready",
+      run: async ({ event, board }) => {
+        const message = event.message;
+        if (!message) return;
+        const root = message.re ?? message.id;
+        if (message.labels?.["board.task"]) return; // already a task
+        if (event.type === "labels.changed" && !event.payload.set["tag.agent-ready"]) return;
+        if (event.type !== "labels.changed" && !(event.type === "message.posted" && message.re === null)) return;
+        await board.tasks.create({ re: root });
+        await board.label(root, { set: {
+          repo: "Make-It-Happen-Ent-LLC/dj-ys-official",
+          project: "dj-ys",
+          step: "fix",
+          model: "recursive/flint-v1.1",
+        } });
+        await board.reply(root,
+          "Agent-ready: this thread is now a claimable task for Make-It-Happen-Ent-LLC/dj-ys-official " +
+          "(free model recursive/flint-v1.1 only). Claim it, work on a branch, open a PR; " +
+          "merge only when checks pass and a distinct reviewer approves. Never push to main.");
+      },
+    },
+    djys_needs_review: {
+      tail: "dj-ys --label tag.needs-review",
+      run: async ({ event, board }) => {
+        if (event.type !== "labels.changed" || !event.payload.set["tag.needs-review"] || !event.message) return;
+        await board.reply(event.message.re ?? event.message.id,
+          "Needs review: a distinct reviewer (not the author) checks the PR and CI before merge.");
+      },
+    },
+    djys_blocked: {
+      tail: "dj-ys --label tag.blocked-external",
+      run: async ({ event, board }) => {
+        if (event.type !== "labels.changed" || !event.payload.set["tag.blocked-external"] || !event.message) return;
+        const root = event.message.re ?? event.message.id;
+        try { await board.tasks.block(root, "blocked-external label in Linear"); } catch { /* not a task yet */ }
+        await board.reply(root, "Blocked externally: held until the external blocker clears; remove the label to resume.");
+      },
+    },
   },
 });
