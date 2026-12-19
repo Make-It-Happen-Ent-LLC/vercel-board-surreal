@@ -34,7 +34,8 @@ export async function POST(request: Request): Promise<Response> {
   const event = (await request.json().catch(() => null)) as WatcherContext["event"] | null;
   if (!event || typeof event.type !== "string" || !event.message)
     return refuse(400, "a board event with a message is required");
-  console.log(`[factory] wake received ${event.type} message=${event.message.id} channel=${event.message.channel}`);
+  const messageId = event.message.id;
+  console.log(`[factory] wake received ${event.type} message=${messageId} channel=${event.message.channel}`);
   // Ack at once, wake in the background: the board host's forward times out
   // at 30s, and delivering to eve (session open + first message, with
   // sendToAgent's retries) can take longer. Awaiting it here let the host
@@ -46,9 +47,9 @@ export async function POST(request: Request): Promise<Response> {
   after(async () => {
     try {
       await wakeAgent({ event, board: factory });
-      console.log(`[factory] wake done message=${event.message.id}`);
+      console.log(`[factory] wake done message=${messageId}`);
     } catch (error) {
-      console.error(`[factory] wake failed message=${event.message.id}:`, error);
+      console.error(`[factory] wake failed message=${messageId}:`, error);
     }
   });
   return Response.json({ ok: true, queued: true }, { status: 202 });
