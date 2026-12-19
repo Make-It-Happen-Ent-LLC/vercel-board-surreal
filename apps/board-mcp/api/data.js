@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   res.setHeader("content-type", "application/json");
   res.setHeader("content-security-policy",
     "frame-ancestors 'self' https://app.getport.io https://*.getport.io");
-  if (!authorized(req)) {
+  if (!(await authorized(req))) {
     res.statusCode = 401;
     res.end(JSON.stringify({ error: "unauthorized: Bearer token required" }));
     return;

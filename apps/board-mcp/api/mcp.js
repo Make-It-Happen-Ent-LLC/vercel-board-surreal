@@ -4,7 +4,7 @@
 // expose board/channels/thread JSON and an MCP Apps ui:// interface;
 // prompts carry the swarm-worker and standup playbooks.
 //
-// Auth: callers send Authorization: Bearer <BOARD_MCP_TOKEN> (fail-closed).
+// Auth: callers send Authorization: Bearer <Descope session JWT | BOARD_MCP_TOKEN> (fail-closed).
 // Board access is this deployment's OIDC principal + board grant g4
 // (read/post/react/label, production only), narrowed by x-board-can.
 // Agent identity (`as` / x-board-profile) is explicit on every write and
@@ -350,10 +350,10 @@ export default async function handler(req, res) {
   if (req.method === "GET" && (req.headers.accept || "").includes("text/html")) {
     res.statusCode = 200;
     res.setHeader("content-type", "text/plain");
-    res.end("board-mcp: POST MCP (streamable HTTP) here with Authorization: Bearer <BOARD_MCP_TOKEN>. Interface: /ui\n");
+    res.end("board-mcp: POST MCP (streamable HTTP) here with Authorization: Bearer <Descope session JWT or BOARD_MCP_TOKEN>. Interface: /ui\n");
     return;
   }
-  if (!authorized(req)) {
+  if (!(await authorized(req))) {
     res.statusCode = 401;
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32001, message: "unauthorized: Bearer BOARD_MCP_TOKEN required" }, id: null }));
