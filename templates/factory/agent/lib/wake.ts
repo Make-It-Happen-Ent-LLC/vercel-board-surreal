@@ -84,6 +84,7 @@ export async function send({ thread, key, text }: AgentMessage, request: typeof 
       signal: AbortSignal.timeout(30_000),
     });
     const answer = (await response.json().catch(() => null)) as { sessionId?: string; code?: string; error?: string } | null;
+    console.log(`[factory] eve ${path} answered ${response.status}${answer?.code ? ` code=${answer.code}` : ""}${answer?.error ? ` error=${answer.error}` : ""}`);
     return { status: response.status, ok: response.ok, ...answer };
   };
   const failed = (what: string, answer: { status: number; code?: string; error?: string }) =>
