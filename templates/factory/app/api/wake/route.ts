@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import type { WatcherContext } from "@vercel/board";
 import { factory } from "@/app/api/board/[[...path]]/factory";
 import { wakeAgent } from "@/agent/lib/wake";
@@ -34,12 +35,21 @@ export async function POST(request: Request): Promise<Response> {
   if (!event || typeof event.type !== "string" || !event.message)
     return refuse(400, "a board event with a message is required");
   console.log(`[factory] wake received ${event.type} message=${event.message.id} channel=${event.message.channel}`);
-  try {
-    await wakeAgent({ event, board: factory });
-  } catch (error) {
-    console.error(`[factory] wake failed message=${event.message.id}:`, error);
-    throw error;
-  }
-  console.log(`[factory] wake done message=${event.message.id}`);
-  return Response.json({ ok: true });
+  // Ack at once, wake in the background: the board host's forward times out
+  // at 30s, and delivering to eve (session open + first message, with
+  // sendToAgent's retries) can take longer. Awaiting it here let the host
+  // abort and retry the watcher run, restarting delivery before it could
+  // finish or report "couldn't start" in the thread (msg99/102/124: wake
+  // received + delivering logged, never delivered, no reply). after() keeps
+  // this function alive for wakeAgent; eve dedupes by cursor if the host
+  // still retries.
+  after(async () => {
+    try {
+      await wakeAgent({ event, board: factory });
+      console.log(`[factory] wake done message=${event.message.id}`);
+    } catch (error) {
+      console.error(`[factory] wake failed message=${event.message.id}:`, error);
+    }
+  });
+  return Response.json({ ok: true, queued: true }, { status: 202 });
 }
