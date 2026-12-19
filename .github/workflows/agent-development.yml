@@ -1,0 +1,123 @@
+name: agent-development
+# Port-first, PR-first proof harness.
+# Port (or board) dispatches this workflow; it provisions a sandbox for the
+# chosen GitHub Environment, hands the task to an agent, and the agent opens
+# a PR. Merge happens only via required checks + distinct agent approval +
+# auto-merge (see agent-review.yml). No human in the loop, no direct main.
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Target repo (owner/name). Must be in the org."
+        required: true
+        default: "Make-It-Happen-Ent-LLC/vercel-board-surreal"
+        type: string
+      task:
+        description: "Task for the agent (board/Linear reference + summary)"
+        required: true
+        type: string
+      environment:
+        description: "GitHub Environment to run against"
+        required: true
+        default: development
+        type: choice
+        options: [development, preview, production]
+      sandbox:
+        description: "Execution sandbox to provision"
+        required: true
+        default: codespaces
+        type: choice
+        options: [codespaces, runner, docker, sprite]
+      model:
+        description: "Free model only (allowlist enforced)"
+        required: true
+        default: "recursive/flint-v1.1"
+        type: string
+      dry_run:
+        description: "Validate + plan only; create no sandbox, branch, or PR"
+        required: true
+        default: true
+        type: boolean
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: agent-development-${{ inputs.repo }}-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  provision-and-hand-off:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    env:
+      TARGET_REPO: ${{ inputs.repo }}
+      TASK: ${{ inputs.task }}
+      SANDBOX: ${{ inputs.sandbox }}
+      MODEL: ${{ inputs.model }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      # Preferred: Port admin GitHub App installation token, minted by Port
+      # and stored as an Environment secret. Fallback is the workflow token
+      # (cannot create Codespaces; that path then fails loudly, not silently).
+      GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || github.token }}
+    steps:
+      - name: Validate inputs (org allowlist, free model, no production writes by agents)
+        run: |
+          set -euo pipefail
+          case "$TARGET_REPO" in
+            Make-It-Happen-Ent-LLC/*) ;;
+            *) echo "::error::repo must be in Make-It-Happen-Ent-LLC"; exit 1 ;;
+          esac
+          case "$MODEL" in
+            recursive/flint-v1.1) ;;
+            *) echo "::error::model not on free allowlist: $MODEL"; exit 1 ;;
+          esac
+          if [ "${{ inputs.environment }}" = "production" ] && [ "$DRY_RUN" != "true" ]; then
+            echo "::error::agents never write against production; production deploys from merged main only"
+            exit 1
+          fi
+          echo "repo=$TARGET_REPO env=${{ inputs.environment }} sandbox=$SANDBOX model=$MODEL dry_run=$DRY_RUN"
+      - name: Provision sandbox (Codespaces preferred; Docker/Sprite via Port)
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          case "$SANDBOX" in
+            codespaces)
+              # Codespaces API: create a codespace for the target repo.
+              # Requires AGENT_GITHUB_TOKEN from the Port admin app
+              # (codespaces write). Cheapest machine class only.
+              gh api "repos/$TARGET_REPO/codespaces" -X POST \
+                -f ref=main -f machine=basicLinux32gb \
+                --jq '"codespace=" + .name + " state=" + .state' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            docker|sprite)
+              # Existing Port workflows own Docker/Sprite provisioning; this
+              # workflow must not duplicate them. Fail with the exact route.
+              echo "::error::sandbox=$SANDBOX is provisioned by the existing Port Docker/Sprite workflow; dispatch that from Port, then re-run with sandbox=codespaces or runner for the PR hand-off"
+              exit 1
+              ;;
+            runner)
+              echo "runner sandbox: this job is the ephemeral sandbox" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+      - uses: actions/checkout@v4
+        if: ${{ !inputs.dry_run }}
+        with:
+          repository: ${{ inputs.repo }}
+          token: ${{ env.GH_TOKEN }}
+      - name: Agent hand-off (branch, proof record, PR, auto-merge)
+        if: ${{ !inputs.dry_run }}
+        run: bash .github/scripts/agent-task.sh
+      - name: Dry-run summary
+        if: ${{ inputs.dry_run }}
+        run: |
+          {
+            echo "### agent-development dry run"
+            echo "- repo: $TARGET_REPO"
+            echo "- environment: ${{ inputs.environment }}"
+            echo "- sandbox: $SANDBOX (not created)"
+            echo "- model: $MODEL (free allowlist)"
+            echo "- task: $TASK"
+            echo "- next: re-dispatch with dry_run=false once AGENT_GITHUB_TOKEN + environments exist"
+          } >> "$GITHUB_STEP_SUMMARY"
