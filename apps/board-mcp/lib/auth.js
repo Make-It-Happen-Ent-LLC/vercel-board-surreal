@@ -35,10 +35,20 @@ export function bearerToken(req) {
   return (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
 }
 
-export function staticTokenAuthorized(given, env = process.env) {
-  const expected = env.BOARD_MCP_TOKEN || "";
+function tokenMatches(given, expected) {
   if (!expected || !given || given.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+export function staticTokenAuthorized(given, env = process.env) {
+  return tokenMatches(given, env.BOARD_MCP_TOKEN || "");
+}
+// Which scope a static token carries: the production token, or the separate
+// preview token (BOARD_MCP_TOKEN_PREVIEW) that preview deployments/clients
+// use so a leaked preview credential cannot write production channels.
+export function staticTokenScope(given, env = process.env) {
+  if (tokenMatches(given, env.BOARD_MCP_TOKEN || "")) return "production";
+  if (tokenMatches(given, env.BOARD_MCP_TOKEN_PREVIEW || "")) return "preview";
+  return null;
 }
 
 const JWT_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -48,7 +58,8 @@ const JWT_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 export async function authorize(req, { env = process.env, client: injected } = {}) {
   const given = bearerToken(req);
   if (!given) return { ok: false };
-  if (staticTokenAuthorized(given, env)) return { ok: true, via: "static-token" };
+  const scope = staticTokenScope(given, env);
+  if (scope) return { ok: true, via: "static-token", scope };
   if (!JWT_RE.test(given)) return { ok: false };
   const sdk = injected || descopeClient(env);
   if (!sdk) return { ok: false };
