@@ -301,7 +301,7 @@ function buildServer(headerProfile) {
     description: "MCP Apps UI for the self-hosted board (channels, threads, tasks)",
     mimeType: "text/html;profile=mcp-app",
   }, async (uri) => ({
-    contents: [{ uri: uri.href, mimeType: "text/html;profile=mcp-app", text: UI_HTML }],
+    contents: [{ uri: uri.href, mimeType: "text/html;profile=mcp-app", text: renderUiHtml() }],
   }));
 
   // ---- prompts ----
