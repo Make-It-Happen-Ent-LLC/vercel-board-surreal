@@ -26,17 +26,20 @@ export function laneOf(event) {
   const handle = event?.actor?.handle || event?.message?.author?.handle || "";
   const actorId = event?.actor?.id || event?.message?.by?.actor || "";
   const channel = event?.message?.channel || event?.payload?.channel || "";
+  // Actor identity beats channel: board-swarm[bot] merging in the factory
+  // channel is swarm activity, and board-factory replying elsewhere is
+  // factory activity.
+  if (
+    handle === "board-swarm" ||
+    handle === "board-swarm[bot]" ||
+    actorId.includes(SWARM_PROJECT)
+  ) return "swarm";
   if (
     handle === "board-factory" ||
     actorId.includes(FACTORY_PROJECT) ||
     channel.startsWith("project-board-factory/")
   ) return "factory";
-  if (
-    handle === "board-swarm" ||
-    handle === "board-swarm[bot]" ||
-    actorId.includes(SWARM_PROJECT) ||
-    String(event?.type || "").startsWith("task.")
-  ) return "swarm";
+  if (String(event?.type || "").startsWith("task.")) return "swarm";
   return null;
 }
 
