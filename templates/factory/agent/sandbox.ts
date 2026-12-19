@@ -51,10 +51,14 @@ export const environment = VercelSandbox.environment({
 });
 
 // Credentials are placeholders: lib/credentials.ts puts the real ones in the network policy, never in the sandbox.
+// Cost caps (2026-12-19 sandbox burn, ~$12/hr): 1 vCPU = 2048MB provisioned memory (was 4 vCPU =
+// 8192MB) and a 10-minute session timeout (was 45m). Eve stops idle sandboxes and extends the
+// timeout only while a sandbox operation is actually running, so a finished/idle turn stops
+// paying provisioned memory instead of holding an 8GB box for three quarters of an hour.
 export default defineSandbox(() =>
   environment.open({
-    resources: { vcpus: 4 },
-    timeout: 45 * 60_000,
+    resources: { vcpus: 1 },
+    timeout: 10 * 60_000,
     networkPolicy: "deny-all",
     env: {
       GH_TOKEN: "from-the-network-policy",
