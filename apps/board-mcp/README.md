@@ -126,3 +126,5 @@ mcp_servers:
 
 `python3 deploy.py` (Vercel connector; env set only at project creation).
 Keep `package.json`/`package-lock.json`; `node_modules` is not deployed.
+
+<!-- board-mcp: native PR preview grouping (all 4 projects) -->
