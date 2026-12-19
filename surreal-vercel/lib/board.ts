@@ -21,6 +21,53 @@ export const backend = surreal({
 // board channel "skys-the-limit": each issue is a thread labeled issue=STL-n, and a
 // new thread in that channel opens a Linear issue. Board grants do not apply
 // on Linear; the channel audience is the Linear team's audience.
+// Factory wake forwarding. With BOARD_URL set, @vercel/board watchers run as
+// in-process tails and nothing wakes them on a Vercel deployment (docs
+// 06-watchers.md: "A tail needs a process that stays up, so on a Vercel
+// deployment none run"). This board hosts the log, so its own watchers do
+// run: they forward factory-channel events to the factory deployment's
+// /api/wake route, which hands them to the same wakeAgent its watcher would
+// have run. Auth: shared FACTORY_WAKE_SECRET bearer plus the factory
+// project's automation bypass for Deployment Protection; both are sensitive
+// env on this project, provisioned out of band, never in code.
+type FactoryWakeEvent = {
+  type: string;
+  cursor?: string;
+  message?: {
+    id: string;
+    re: string | null;
+    channel: string;
+    by: { principal: string; profile: string | null };
+    schedule?: unknown;
+  } | null;
+  payload?: { emoji?: string; by?: { principal: string; profile: string | null } };
+  actor?: { name?: string } | null;
+};
+
+async function forwardFactoryWake(event: FactoryWakeEvent): Promise<void> {
+  if (event.type !== "message.posted" && event.type !== "reaction.added") return;
+  const secret = process.env.FACTORY_WAKE_SECRET;
+  const bypass = process.env.FACTORY_PROTECTION_BYPASS;
+  if (!secret || !bypass) {
+    console.error("[board] factory wake not configured: FACTORY_WAKE_SECRET / FACTORY_PROTECTION_BYPASS unset");
+    return;
+  }
+  const url = process.env.FACTORY_WAKE_URL ?? "https://board-factory-nine.vercel.app/api/wake";
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${secret}`,
+      "x-vercel-protection-bypass": bypass,
+    },
+    body: JSON.stringify(event),
+    signal: AbortSignal.timeout(30_000),
+  });
+  // Throwing lets the board retry this watcher run; the factory dedupes the
+  // wake by event cursor (eve idempotencyKey), so a retry starts no 2nd turn.
+  if (!res.ok) throw new Error(`factory wake answered ${res.status}`);
+}
+
 export const team = board({
   backend,
   sync: {
@@ -62,6 +109,17 @@ export const team = board({
   // DJ YS issue `agent-ready` in Linear makes its board thread a claimable
   // task for Make-It-Happen-Ent-LLC/dj-ys-official, free model only.
   watch: {
+    // Factory wake: every message in the factory's channels, and in the
+    // DJ YS client channel, wakes the factory agent (forwarded; see
+    // forwardFactoryWake above). The factory suppresses its own messages.
+    factory_wake: {
+      tail: "project-board-factory/",
+      run: async ({ event }) => forwardFactoryWake(event as unknown as FactoryWakeEvent),
+    },
+    factory_wake_djys: {
+      tail: "dj-ys",
+      run: async ({ event }) => forwardFactoryWake(event as unknown as FactoryWakeEvent),
+    },
     djys_agent_ready: {
       tail: "dj-ys --label tag.agent-ready",
       run: async ({ event, board }) => {
