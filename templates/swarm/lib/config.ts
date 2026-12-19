@@ -16,7 +16,11 @@ export type Config = {
   scenario: Scenario;
   /** The model every agent runs, by its AI Gateway ID. */
   model: string;
-  /** How many agents work the queue, each in a sandbox of its own. */
+  /** Free-only lock: the one model a run may use. Paid models are rejected in parseConfig. */
+export const FREE_MODELS = ["recursive/flint-v1.1"] as const;
+export const FREE_MODEL: string = FREE_MODELS[0];
+
+/** How many agents work the queue, each in a sandbox of its own. */
   agents: number;
   /** What the run may spend on models, in dollars, or null for no cap. */
   budgetUsd: number | null;
@@ -40,7 +44,7 @@ export const DEFAULTS: Config = {
   repo: "",
   goal: "",
   scenario: "pipeline",
-  model: process.env.AI_GATEWAY_MODEL ?? "recursive/flint-v1.1",
+  model: FREE_MODEL,
   agents: 4,
   budgetUsd: 0,
   minutes: 30,
@@ -99,13 +103,14 @@ export function parseConfig(input: unknown): { config: Config } | { problem: str
     scenario: SCENARIOS.includes(raw.scenario as Scenario) ? (raw.scenario as Scenario) : DEFAULTS.scenario,
     model: text(raw.model, 100),
     agents: whole(raw.agents, DEFAULTS.agents, 1, MAX_AGENTS),
-    budgetUsd: whole(raw.budgetUsd, null, 1, 10_000, true),
+    budgetUsd: whole(raw.budgetUsd, 0, 0, 10_000, true) ?? 0,
     minutes: whole(raw.minutes, null, 5, MAX_MINUTES, true),
   };
   if (!config.repo) return { problem: "Pick the repo the swarm works on." };
   if (config.goal.length < 15) return { problem: "Say what the swarm should do: its agents read nothing else about it." };
-  if (!MODEL.test(config.model)) return { problem: "Pick the model the agents run." };
-  if (config.budgetUsd === null && config.minutes === null) return { problem: "Give the run a budget, a time limit, or both, so it stops on its own." };
+  if (!MODEL.test(config.model) || !(FREE_MODELS as readonly string[]).includes(config.model)) return { problem: `Free models only: pick ${FREE_MODEL}. Paid models are rejected.` };
+  if (config.budgetUsd !== 0) return { problem: "Free models only: budget must be $0. Paid budgets are rejected." };
+  if (config.minutes === null) config.minutes = DEFAULTS.minutes;
   if (!config.title) config.title = config.goal.split("\n", 1)[0]!.slice(0, 80);
   return { config };
 }
