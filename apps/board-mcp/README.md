@@ -129,6 +129,10 @@ mcp_servers:
 `python3 deploy.py` (Vercel connector; env set only at project creation).
 Keep `package.json`/`package-lock.json`; `node_modules` is not deployed.
 
+<!-- board-mcp: native PR preview grouping (all 4 projects) -->
+
+<!-- preview grouping retrigger: board-mcp linked to org repo -->
+
 ## Bot MCP events (resource subscriptions)
 
 `resources.subscribe: true`. A bot connects with the official SDK
