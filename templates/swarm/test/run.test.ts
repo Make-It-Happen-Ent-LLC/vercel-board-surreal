@@ -33,11 +33,11 @@ const zero = (): Record<State, number> => ({ waiting: 0, ready: 0, claimed: 0, b
 // ─── the form ───────────────────────────────────────────────────────────────
 
 test("a config holds every number to its range, and takes a GitHub URL for its repo", () => {
-  const parsed = parseConfig({ repo: "https://github.com/example/web.git", goal: "Find the security bugs in the API.", model: "anthropic/claude-haiku-5.5", agents: 100_000, budgetUsd: "0", minutes: "100000" });
+  const parsed = parseConfig({ repo: "https://github.com/example/web.git", goal: "Find the security bugs in the API.", model: "recursive/flint-v1.1", agents: 100_000, budgetUsd: "0", minutes: "100000" });
   assert.ok("config" in parsed);
   assert.equal(parsed.config.repo, "example/web");
   assert.equal(parsed.config.agents, MAX_AGENTS);
-  assert.equal(parsed.config.budgetUsd, 1);
+  assert.equal(parsed.config.budgetUsd, 0);
   assert.equal(parsed.config.minutes, 240);
   assert.equal(parsed.config.scenario, "pipeline");
   assert.equal(parsed.config.title, "Find the security bugs in the API.");
@@ -69,11 +69,11 @@ test("agents start a batch at a time, and no new batch starts once the time is u
 });
 
 test("a config needs a repo, a goal, a model, and a budget or a time limit", () => {
-  const base = { repo: "example/web", goal: "Find the security bugs in the API.", model: "openai/gpt-6", budgetUsd: 5 };
+  const base = { repo: "example/web", goal: "Find the security bugs in the API.", model: "recursive/flint-v1.1", budgetUsd: 0, minutes: 20 };
   assert.match((parseConfig({ ...base, repo: "not a repo" }) as { problem: string }).problem, /repo/);
   assert.match((parseConfig({ ...base, goal: "fix" }) as { problem: string }).problem, /what the swarm should do/);
   assert.match((parseConfig({ ...base, model: "gpt" }) as { problem: string }).problem, /model/);
-  assert.match((parseConfig({ ...base, budgetUsd: "", minutes: "" }) as { problem: string }).problem, /budget, a time limit/);
+  assert.match((parseConfig({ ...base, model: "openai/gpt-6" }) as { problem: string }).problem, /Free models only/);
   assert.ok("config" in parseConfig({ ...base, budgetUsd: "", minutes: 20 }));
 });
 
@@ -81,6 +81,8 @@ test("a budget needs a model with a price, and a run thread reads back the confi
   const priceless = config({ model: "acme/unlisted" });
   assert.match(priced(priceless, [])!, /no price/);
   assert.equal(priced({ ...priceless, budgetUsd: null }, []), null);
+  // A $0 budget is the free-model lock: no listed price needed, and $0 spent does not stop a run.
+  assert.equal(priced({ ...priceless, budgetUsd: 0 }, []), null);
   assert.equal(priced(priceless, [{ id: "acme/unlisted", name: "x", context: 1, price: { input: 1, output: 1, cacheRead: 1 } }]), null);
   assert.deepEqual(readConfig(runText(priceless, "r1a2b3c")), priceless);
 });
@@ -160,6 +162,10 @@ test("a run ends at its budget, at its time limit, or once nothing is ready or h
   assert.equal(ending({ run, counts: { ...zero(), completed: 1 }, cost: 0, tasks: [task({ role: "plan" })] }, 1_000), null);
   assert.equal(ending({ run, counts: zero(), cost: 0, tasks: [] }, 1_000), null);
   assert.equal(ending({ run: { ...run, config: { ...run.config, budgetUsd: null } }, counts: working, cost: 99, tasks: [task()] }, 1_000), null);
+  // A $0 free run at $0 spent keeps going; any positive spend stops it.
+  const free = { config: config({ budgetUsd: 0 }), prepared };
+  assert.equal(ending({ run: free, counts: working, cost: 0, tasks: [task()] }, 1_000), null);
+  assert.equal(ending({ run: free, counts: working, cost: 0.01, tasks: [task()] }, 1_000)?.phase, "stopped");
 });
 
 // ─── reconcile ──────────────────────────────────────────────────────────────

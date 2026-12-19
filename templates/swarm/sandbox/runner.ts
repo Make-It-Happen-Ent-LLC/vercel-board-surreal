@@ -24,7 +24,7 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { blocked, brief, costOf, doing, LABEL, profileOfSelf, OUTPUT, parsePlan, planReplies, REPLY_MAX, SANDBOX, splitTask, taskPaths, verdict, type Role, type RunnerConfig } from "./shared.ts";
+import { blocked, brief, costOf, doing, LABEL, overBudget, profileOfSelf, OUTPUT, parsePlan, planReplies, REPLY_MAX, SANDBOX, splitTask, taskPaths, verdict, type Role, type RunnerConfig } from "./shared.ts";
 
 const config = JSON.parse(await readFile(process.env.RUNNER_CONFIG ?? SANDBOX.config, "utf8")) as RunnerConfig;
 const HOME = join(SANDBOX.state, "home");
@@ -35,10 +35,11 @@ const exec = promisify(execFile);
 const LEASE = "5m";
 /**
  * A claim is renewed this often, and what the task has cost is written then too, so the run's budget
- * sees it mid-task. Two minutes leaves three of the lease's five to spare, and keeps a big run under
+ * sees it mid-task. One minute leaves four of the lease's five to spare for a failed renewal to
+ * be retried, and keeps a big run under
  * the board's per-caller write limit: every agent writes as this one project.
  */
-const RENEW_MS = 120_000;
+const RENEW_MS = 60_000;
 /** One agent turn: long enough for a real change, short enough that a stuck one ends. */
 const TURN_MS = 15 * 60_000;
 /** How much of a diff a reviewer reads, and of a thread an agent reads. */
@@ -551,7 +552,7 @@ async function goOn(extra = 0): Promise<"running" | "stopped" | "spent"> {
     () => lastState,
   );
   if (state.phase !== "running") return "stopped";
-  if (config.budgetUsd !== null && state.cost + extra >= config.budgetUsd) return "spent";
+  if (overBudget(config.budgetUsd, state.cost + extra)) return "spent";
   return "running";
 }
 
@@ -591,15 +592,31 @@ while (Date.now() < config.deadline) {
   // The claim is renewed while the agent works, and what it has spent is written. Once the claim is
   // lost, the run stopped, or the budget is spent, the agent stops and settles nothing more.
   const lost = new AbortController();
+  // When the lease was last renewed (the claim itself counts). A transient renewal failure is
+  // retried at the next tick; only a lease about to lapse unrenewed stops the agent, instead of
+  // working on past the board's fence and being unable to settle.
+  let renewedAt = Date.now();
+  let renewingNow = false;
   const renewing = setInterval(() => {
+    if (renewingNow) return;
+    renewingNow = true;
     void (async () => {
-      await withClaim(() => vb("tasks", "renew", task.id, "--lease", LEASE)).catch((error: unknown) => {
-        if (claimOver(error)) lost.abort("the claim on this task was lost");
-      });
-      await label().catch(() => {});
-      const now = await goOn(spend.cost - before);
-      if (now === "stopped") lost.abort("the run was stopped");
-      else if (now === "spent") lost.abort("the run's budget is spent");
+      try {
+        try {
+          await withClaim(() => vb("tasks", "renew", task.id, "--lease", LEASE));
+          renewedAt = Date.now();
+        } catch (error) {
+          if (claimOver(error)) lost.abort("the claim on this task was lost");
+          else if (Date.now() - renewedAt > 180_000) lost.abort("the claim on this task was lost");
+          else log({ type: "error", message: `lease renewal failed, retrying: ${message(error)}` });
+        }
+        await label().catch(() => {});
+        const now = await goOn(spend.cost - before);
+        if (now === "stopped") lost.abort("the run was stopped");
+        else if (now === "spent") lost.abort("the run's budget is spent");
+      } finally {
+        renewingNow = false;
+      }
     })();
   }, RENEW_MS);
   let outcome: Outcome;
