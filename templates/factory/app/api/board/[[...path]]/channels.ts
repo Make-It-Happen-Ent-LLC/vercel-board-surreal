@@ -12,7 +12,7 @@ const own = ownRepo();
 export const repoChannels: Record<string, string> = {
   // This factory's own repo: where it changes itself.
   ...(own ? { [own]: channel("rsi") } : {}),
-  // "acme/web": channel("web"),
+  "Make-It-Happen-Ent-LLC/dj-ys-official": channel("dj-ys-official"),
 };
 
 /** Each Slack channel (a name or an ID) and the board channel it mirrors, both ways. */
