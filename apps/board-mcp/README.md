@@ -128,3 +128,5 @@ mcp_servers:
 Keep `package.json`/`package-lock.json`; `node_modules` is not deployed.
 
 <!-- board-mcp: native PR preview grouping (all 4 projects) -->
+
+<!-- preview grouping retrigger: board-mcp linked to org repo -->
