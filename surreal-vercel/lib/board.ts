@@ -3,6 +3,7 @@ import { surreal } from "@vercel/board/backend-surreal";
 import { vercelBlob } from "@vercel/board/backend-surreal/blob-vercel";
 import { vercelQueues } from "@vercel/board/backend-surreal/scheduler-vercel";
 import { linear, teams } from "@vercel/board/sync-linear";
+import { channels, slack } from "@vercel/board/sync-slack";
 
 // The board's log and tables live in SurrealDB (SURREAL_URL / SURREAL_NS / SURREAL_DB / SURREAL_USER /
 // SURREAL_PASS, SURREAL_AUTH_LEVEL=db), every table named board_*. Its files go to the project's private
@@ -16,10 +17,21 @@ export const backend = surreal({
 });
 // Linear sync (both ways) via Vercel Connect connector linear/foreman-ops,
 // triggers forwarded to /api/board/webhooks/linear. Linear team STL maps to
-// board channel "linear": each issue is a thread labeled issue=STL-n, and a
+// board channel "skys-the-limit": each issue is a thread labeled issue=STL-n, and a
 // new thread in that channel opens a Linear issue. Board grants do not apply
 // on Linear; the channel audience is the Linear team's audience.
 export const team = board({
   backend,
-  sync: { linear: linear("linear/foreman-ops", teams({ STL: "linear" })) },
+  sync: {
+    linear: linear("linear/foreman-ops", teams({ STL: "skys-the-limit" })),
+    // Slack mirror via Vercel Connect connector slack/board-surreal-ops, triggers
+    // forwarded to /api/board/webhooks/slack. Slack channels map to same-named
+    // client board channels; invite the app to each Slack channel it syncs.
+    slack: slack("slack/board-surreal-ops", channels({
+      "#skys-the-limit": "skys-the-limit",
+      "#dj-ys": "dj-ys",
+      "#mic-drop-entertainment": "mic-drop-entertainment",
+      "#make-it-happen": "make-it-happen",
+    })),
+  },
 });
