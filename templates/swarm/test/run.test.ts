@@ -33,11 +33,11 @@ const zero = (): Record<State, number> => ({ waiting: 0, ready: 0, claimed: 0, b
 // ─── the form ───────────────────────────────────────────────────────────────
 
 test("a config holds every number to its range, and takes a GitHub URL for its repo", () => {
-  const parsed = parseConfig({ repo: "https://github.com/acme/web.git", goal: "Find the security bugs in the API.", model: "anthropic/claude-haiku-5.5", agents: 100_000, budgetUsd: "0", minutes: "100000" });
+  const parsed = parseConfig({ repo: "https://github.com/acme/web.git", goal: "Find the security bugs in the API.", model: "recursive/flint-v1.1", agents: 100_000, budgetUsd: "0", minutes: "100000" });
   assert.ok("config" in parsed);
   assert.equal(parsed.config.repo, "acme/web");
   assert.equal(parsed.config.agents, MAX_AGENTS);
-  assert.equal(parsed.config.budgetUsd, 1);
+  assert.equal(parsed.config.budgetUsd, 0);
   assert.equal(parsed.config.minutes, 240);
   assert.equal(parsed.config.scenario, "pipeline");
   assert.equal(parsed.config.title, "Find the security bugs in the API.");
@@ -69,19 +69,20 @@ test("agents start a batch at a time, and no new batch starts once the time is u
 });
 
 test("a config needs a repo, a goal, a model, and a budget or a time limit", () => {
-  const base = { repo: "acme/web", goal: "Find the security bugs in the API.", model: "openai/gpt-6", budgetUsd: 5 };
+  const base = { repo: "acme/web", goal: "Find the security bugs in the API.", model: "recursive/flint-v1.1", budgetUsd: 0 };
   assert.match((parseConfig({ ...base, repo: "not a repo" }) as { problem: string }).problem, /repo/);
   assert.match((parseConfig({ ...base, goal: "fix" }) as { problem: string }).problem, /what the swarm should do/);
   assert.match((parseConfig({ ...base, model: "gpt" }) as { problem: string }).problem, /model/);
-  assert.match((parseConfig({ ...base, budgetUsd: "", minutes: "" }) as { problem: string }).problem, /budget, a time limit/);
+  assert.match((parseConfig({ ...base, model: "openai/gpt-6" }) as { problem: string }).problem, /Free models only/);
+  assert.match((parseConfig({ ...base, budgetUsd: 5 }) as { problem: string }).problem, /budget must be \$0/);
   assert.ok("config" in parseConfig({ ...base, budgetUsd: "", minutes: 20 }));
 });
 
 test("a budget needs a model with a price, and a run thread reads back the config it was given", () => {
-  const priceless = config({ model: "acme/unlisted" });
-  assert.match(priced(priceless, [])!, /no price/);
+  const priceless = config({});
+  assert.match(priced({ ...priceless, budgetUsd: 5 }, [])!, /no price/);
   assert.equal(priced({ ...priceless, budgetUsd: null }, []), null);
-  assert.equal(priced(priceless, [{ id: "acme/unlisted", name: "x", context: 1, price: { input: 1, output: 1, cacheRead: 1 } }]), null);
+  assert.equal(priced({ ...priceless, budgetUsd: 5 }, [{ id: "recursive/flint-v1.1", name: "x", context: 1, price: { input: 1, output: 1, cacheRead: 1 } }]), null);
   assert.deepEqual(readConfig(runText(priceless, "r1a2b3c")), priceless);
 });
 
