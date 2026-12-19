@@ -1,7 +1,7 @@
 import { defineState } from "eve/context";
 import type { SandboxNetworkPolicy } from "eve/sandbox";
 import type { ToolContext } from "eve/tools";
-import { githubScope, threadRepos } from "../../lib/github";
+import { AGENT_GITHUB_PERMISSIONS, githubScope, threadRepos } from "../../lib/github";
 import { environment } from "../sandbox";
 import { connectors, factory, repoChannels, serviceChannels } from "../../app/api/board/[[...path]]/factory.ts";
 import { NAME } from "./identity.ts";
@@ -26,7 +26,7 @@ async function githubToken(getToken: typeof import("@vercel/connect").getToken, 
     return null;
   }
   const repos = threadRepos(root, Object.keys(repoChannels));
-  const scope = githubScope(repos);
+  const scope = githubScope(repos, AGENT_GITHUB_PERMISSIONS);
   if (!scope) {
     console.warn(`[factory] no repo to scope a GitHub token to for thread ${thread} (repoChannels in factory.ts), so the agent can't reach GitHub this turn`);
     return null;
@@ -58,5 +58,5 @@ export async function give(ctx: Pick<ToolContext, "getSandbox">, thread: string,
   });
   if (git.exitCode !== 0) throw new Error(`git config failed: ${git.stderr.slice(-300)}`);
   // Without GitHub, the next turn's start asks again: the connector may be set up by then.
-  given.update(() => ({ until: github ? now + GITHUB_MS : Infinity }));
+  given.update(() => ({ until: github ? now + GITHUB_MS : 0 }));
 }

@@ -116,9 +116,13 @@ export function parseConfig(input: unknown): { config: Config } | { problem: str
   return { config };
 }
 
-/** A budget holds a run only when its model has a price: without one, what the agents spend reads as nothing. */
+/**
+ * A budget holds a run only when its model has a price: without one, what the agents spend reads
+ * as nothing. A $0 budget is the free-model lock, not a cap already met: it needs no listed
+ * price, and any positive spend stops the run (`overBudget` in sandbox/shared.ts).
+ */
 export function priced(config: Config, models: Model[]): string | null {
-  if (config.budgetUsd === null) return null;
+  if (config.budgetUsd === null || config.budgetUsd === 0) return null;
   if (models.some((model) => model.id === config.model)) return null;
   return `AI Gateway lists no price for ${config.model}, so a budget can't hold it. Pick a listed model, or use only a time limit.`;
 }
