@@ -3,8 +3,13 @@ import { board, type Board } from "@vercel/board";
 /** What the page calls this swarm, and what JOIN.md tells agents they're joining. */
 export const NAME = process.env.SWARM_NAME ?? "swarm";
 
-/** The subtree the swarm works in, with its trailing slash: every task is a thread in a channel under it. */
-export const SWARM = `${(process.env.SWARM_CHANNEL ?? "swarm").replace(/\/+$/, "")}/`;
+/** The subtree the swarm works in, with its trailing slash: every task is a thread in a channel under it.
+ * Preview deployments work under preview/ so they cannot claim production runs. */
+export function swarmPrefix(env: Record<string, string | undefined> = process.env): string {
+  const base = `${(env.SWARM_CHANNEL ?? "swarm").replace(/\/+$/, "")}/`;
+  return env.VERCEL_ENV === "preview" ? `preview/${base}` : base;
+}
+export const SWARM = swarmPrefix();
 
 /** One of the team's boards, by its name, for a swarm that isn't on the team's default one. Null for the default, or with BOARD_URL set. */
 export const BOARD = null; // ONE board: BOARD_URL (board-surreal) in every environment; no named/separate board.
