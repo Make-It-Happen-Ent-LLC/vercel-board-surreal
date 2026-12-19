@@ -1,0 +1,31 @@
+// Muse Slack agent: pure event parsing/routing (testable, no I/O).
+// Governed by design: a Slack mention/DM becomes a Board post as the
+// `muse` profile in the mapped Board channel; Factory/Swarm/Dot pick it
+// up there. No direct provider writes, no model spend (free/deterministic).
+export const SLACK_TO_BOARD = {
+  C0CUY414SSU: "dj-ys",
+  C0CTYDVV7C5: "mic-drop-entertainment",
+  C0CTXFJ56G3: "skys-the-limit",
+  C0CTXG06RA7: "make-it-happen",
+  C0CU7RD8K0C: "project-board-factory/rsi",
+};
+export function parseSlackEvent(payload) {
+  if (!payload || payload.type === "url_verification") return { kind: "challenge", challenge: payload?.challenge };
+  const e = payload.event || {};
+  if (e.bot_id || e.subtype) return { kind: "ignore", reason: "bot-or-subtype" };
+  if (e.type === "app_mention" || (e.type === "message" && e.channel_type === "im")) {
+    const text = String(e.text || "").replace(/<@[A-Z0-9]+>/g, "").trim();
+    if (!text) return { kind: "ignore", reason: "empty" };
+    return { kind: "request", channel: e.channel, threadTs: e.thread_ts || e.ts, user: e.user, text,
+      boardChannel: SLACK_TO_BOARD[e.channel] || "make-it-happen" };
+  }
+  if (e.type === "app_home_opened") return { kind: "home", user: e.user, channel: e.channel };
+  return { kind: "ignore", reason: e.type || "unknown" };
+}
+export function boardText(ev) {
+  return `[slack] <@${ev.user}> via Muse Slack agent: ${ev.text}`;
+}
+export function replyText(board) {
+  const id = board?.id ?? board?.message?.id ?? "";
+  return `On it — routed to the Board${id ? ` (message ${id})` : ""} for Dot/Factory/Swarm. Governed path: Port/Board, PR-first, distinct review. I'll report proof here when it lands.`;
+}
