@@ -148,7 +148,7 @@
     "@vercel/blob": "^2.9.0",
     "@vercel/connect": "^2.3.4",
     "ai": "^7.0.130",
-    "ajv": "8.17.1",
+    "ajv": "8.18.0",
     "ajv-formats": "2.1.1",
     "chat": "^4.41.1",
     "experimental-a2": "0.24.0",
