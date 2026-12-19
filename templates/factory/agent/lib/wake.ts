@@ -110,7 +110,7 @@ export async function send({ thread, key, text }: AgentMessage, request: typeof 
   // No respawn here: if the session ended since it was found (session_not_active), fail and let
   // sendToAgent say so in the thread. Reopening in-line spawned a replacement session+sandbox
   // per wake-up/retry, which is how idle threads kept minting 8GB sandboxes.
-  const sent = await deliver(session);
+  let sent = await deliver(session);
   // A session that just started isn't taking messages for a moment, and eve says to try again. That's
   // every thread's first wake-up, so it's waited out here: failing it would cost the thread seconds.
   for (const wait of readyMs) {
