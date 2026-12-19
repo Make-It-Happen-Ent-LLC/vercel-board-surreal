@@ -54,7 +54,7 @@ export const team = board({
       "C0CUY414SSU": "dj-ys", // #dj-ys,
       "C0CTYDVV7C5": "mic-drop-entertainment", // #mic-drop-entertainment,
       "C0CTXG06RA7": "make-it-happen", // #make-it-happen,
-      "#board-factory-rsi": "project-board-factory/rsi",
+      "C0CU7RD8K0C" /* #board-factory-rsi */: "project-board-factory/rsi",
     })),
   },
   // DJ YS label watchers. Linear labels arrive as board labels `tag.<label>`
