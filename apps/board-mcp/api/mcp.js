@@ -289,6 +289,13 @@ function buildServer(headerProfile) {
   }, async (uri, { id }) => jsonResource(uri.href,
     await boardFetch(`/messages/${encodeURIComponent(id)}`, { profile: headerProfile })));
 
+  server.registerResource("board-activity", "board://activity", {
+    title: "Factory + swarm live activity",
+    description: "Recent factory/swarm agent activity from the board event feed (subscribable: notifications/resources/updated on change). Same feed the Port Board widget streams over SSE at /api/stream.",
+    mimeType: "application/json",
+  }, async (uri) => jsonResource(uri.href,
+    await activitySnapshot(boardFetch, { profile: headerProfile })));
+
   server.registerResource("board-app", "ui://board/app.html", {
     title: "Board interface",
     description: "MCP Apps UI for the self-hosted board (channels, threads, tasks)",
