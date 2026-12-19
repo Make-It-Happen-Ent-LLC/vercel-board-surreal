@@ -19,7 +19,7 @@ const MAX_STREAM_MS = 55_000;
 
 export default async function handler(req, res) {
   res.setHeader("content-security-policy",
-    "frame-ancestors 'self' https://app.getport.io https://*.getport.io");
+    "frame-ancestors 'self' https://app.port.io https://*.port.io https://app.getport.io https://*.getport.io");
   if (!(await authorized(req))) {
     res.statusCode = 401;
     res.setHeader("content-type", "application/json");
