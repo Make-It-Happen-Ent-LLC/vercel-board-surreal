@@ -24,6 +24,13 @@ test("swarm lane: swarm actors and task transitions", () => {
     message: { id: "9", channel: "dj-ys", text: "task", labels: {}, task: { state: "claimed" } } })), "swarm");
 });
 
+test("actor identity beats channel", () => {
+  assert.equal(laneOf(ev({ actor: { handle: "board-swarm[bot]" },
+    message: { id: "9", channel: "project-board-factory/rsi", text: "merged", labels: {} } })), "swarm");
+  assert.equal(laneOf(ev({ actor: { handle: "board-factory" },
+    message: { id: "9", channel: "make-it-happen", text: "hi", labels: {} } })), "factory");
+});
+
 test("non-agent activity is dropped", () => {
   assert.equal(laneOf(ev({})), null);
   assert.equal(normalize(ev({})), null);
