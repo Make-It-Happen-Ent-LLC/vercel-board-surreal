@@ -33,6 +33,13 @@ export async function POST(request: Request): Promise<Response> {
   const event = (await request.json().catch(() => null)) as WatcherContext["event"] | null;
   if (!event || typeof event.type !== "string" || !event.message)
     return refuse(400, "a board event with a message is required");
-  await wakeAgent({ event, board: factory });
+  console.log(`[factory] wake received ${event.type} message=${event.message.id} channel=${event.message.channel}`);
+  try {
+    await wakeAgent({ event, board: factory });
+  } catch (error) {
+    console.error(`[factory] wake failed message=${event.message.id}:`, error);
+    throw error;
+  }
+  console.log(`[factory] wake done message=${event.message.id}`);
   return Response.json({ ok: true });
 }
