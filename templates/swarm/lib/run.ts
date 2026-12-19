@@ -1,5 +1,5 @@
 import type { Board } from "@vercel/board";
-import { LABEL, planFrom, profileOfSelf, type RunnerConfig, type State } from "../sandbox/shared.ts";
+import { LABEL, overBudget, planFrom, profileOfSelf, type RunnerConfig, type State } from "../sandbox/shared.ts";
 import { agentName, runChannel, team } from "./board.ts";
 import { deadlineOf, taskCap, type Config } from "./config.ts";
 import { models } from "./models.ts";
@@ -132,7 +132,7 @@ export function ending(
 ): { phase: "done" | "stopped"; why: string } | null {
   const { run, counts, cost, tasks } = now;
   const spent = `$${cost.toFixed(2)}`;
-  if (run.config.budgetUsd !== null && cost >= run.config.budgetUsd) return { phase: "stopped", why: `Stopped at its budget: ${spent} of $${run.config.budgetUsd}.` };
+  if (overBudget(run.config.budgetUsd, cost)) return { phase: "stopped", why: `Stopped at its budget: ${spent} of $${run.config.budgetUsd}.` };
   if (run.prepared && at >= run.prepared.deadline) return { phase: "stopped", why: `Stopped at its time limit, ${run.config.minutes ?? "its most"} minutes, for ${spent}.` };
   if (!opts.plansPending && tasks.length > 0 && live(counts) === 0 && unexpanded(tasks).length === 0) {
     const gaveUp = counts.failed + counts.canceled + counts.blocked + counts.waiting;
