@@ -23,6 +23,7 @@ export function isSubscribable(uri) {
 
 // Map a resource URI to the board API path that backs it.
 export function resourcePath(uri) {
+  if (uri === "board://activity") return "/events?after=0&wait=0";
   if (uri === "board://channels") return "/channels?limit=100";
   let m = uri.match(/^board:\/\/channel\/([^/]+)\/tasks$/);
   if (m) return `/tasks?channel=${m[1]}&state=all&limit=100`;
