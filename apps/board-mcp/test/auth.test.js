@@ -7,7 +7,7 @@ const JWT = "aaa.bbb.ccc";
 
 test("static BOARD_MCP_TOKEN fallback still authorizes", async () => {
   const env = { BOARD_MCP_TOKEN: "static-secret" };
-  assert.deepEqual(await authorize(req("static-secret"), { env }), { ok: true, via: "static-token" });
+  assert.deepEqual(await authorize(req("static-secret"), { env }), { ok: true, via: "static-token", scope: "production" });
   assert.equal((await authorize(req("wrong"), { env })).ok, false);
   assert.equal((await authorize(req(null), { env })).ok, false);
 });
@@ -45,4 +45,10 @@ test("descopeConfigured uses existing env names", () => {
   assert.equal(descopeConfigured({ DESCOPE_PROJECT_ID: "P1" }), true);
   assert.equal(descopeConfigured({ NEXT_PUBLIC_DESCOPE_PROJECT_ID: "P1" }), true);
   assert.equal(descopeConfigured({}), false);
+});
+
+test("preview static token authorizes with preview scope only", async () => {
+  const env = { BOARD_MCP_TOKEN: "prod-secret", BOARD_MCP_TOKEN_PREVIEW: "preview-secret" };
+  assert.deepEqual(await authorize(req("preview-secret"), { env }), { ok: true, via: "static-token", scope: "preview" });
+  assert.equal((await authorize(req("prod-secret"), { env })).scope, "production");
 });

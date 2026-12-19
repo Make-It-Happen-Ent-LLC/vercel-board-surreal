@@ -34,7 +34,9 @@ async function alreadyOnBoard(ev) {
   try {
     const data = await boardFetch(`/messages?channel=${encodeURIComponent(ev.boardChannel)}&limit=50`);
     const list = Array.isArray(data) ? data : (data.messages || data.items || []);
-    return list.some(m => m?.labels?.slack_ts === ev.ts && m?.labels?.slack_channel === ev.channel);
+    return list.some(m => String(m?.text || "").includes(`[slack-ts ${ev.dedupeKey}]`)
+      || m?.labels?.slack_ts === ev.ts
+      || (Array.isArray(m?.labels) && m.labels.some(l => String(l).includes(ev.ts))));
   } catch { return false; }
 }
 export default async function handler(req, res) {

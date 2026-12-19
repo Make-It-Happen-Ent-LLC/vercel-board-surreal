@@ -10,5 +10,27 @@
         }
       ]
     }
-  }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "agent/**": true,
+      "feature/**": true,
+      "fix/**": true,
+      "chore/**": true,
+      "dependabot/**": true,
+      "board-factory/**": true,
+      "swarm/**": true,
+      "factory/**": true,
+      "review/**": true,
+      "release/**": true,
+      "hotfix/**": true,
+      "develop": true,
+      "dev": true,
+      "staging": true,
+      "preview/**": true,
+      "**": false
+    }
+  },
+  "ignoreCommand": "test \"$VERCEL_GIT_PREVIOUS_SHA\" = \"$(git rev-parse HEAD)\" && exit 1; git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ':(top)package.json' ':(top)pnpm-lock.yaml' ':(top)pnpm-workspace.yaml' "
 }

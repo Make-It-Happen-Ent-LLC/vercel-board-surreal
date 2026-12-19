@@ -22,8 +22,7 @@ export function parseSlackEvent(payload) {
     return { kind: "ignore", reason: "mirror-echo" };
   // One Slack message arrives as BOTH app_mention and message.* — accept
   // either shape, dedupe on channel+ts in the endpoint.
-  const mentionsMuse = raw.includes("<@U0CU4UE4NEA>");
-  if (e.type === "app_mention" || (e.type === "message" && (e.channel_type === "im" || mentionsMuse))) {
+  if (e.type === "app_mention" || (e.type === "message" && e.channel_type === "im")) {
     const text = String(e.text || "").replace(/<@[A-Z0-9]+>/g, "").trim();
     if (!text) return { kind: "ignore", reason: "empty" };
     return { kind: "request", channel: e.channel, ts: e.ts, dedupeKey: `${e.channel}:${e.ts}`, threadTs: e.thread_ts || e.ts, user: e.user, text,
@@ -33,7 +32,7 @@ export function parseSlackEvent(payload) {
   return { kind: "ignore", reason: e.type || "unknown" };
 }
 export function boardText(ev) {
-  return `[slack] <@${ev.user}> via Muse Slack agent: ${ev.text}`;
+  return `[slack] <@${ev.user}> via Muse Slack agent: ${ev.text} [slack-ts ${ev.dedupeKey || ""}]`;
 }
 export function replyText(board) {
   const id = board?.id ?? board?.message?.id ?? "";

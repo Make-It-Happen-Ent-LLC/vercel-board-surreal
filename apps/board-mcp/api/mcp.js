@@ -15,7 +15,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { SubscribeRequestSchema, UnsubscribeRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { authorized, boardFetch, profileFor } from "../lib/board.js";
+import { authorize, boardFetch, profileFor, scopeForEnv } from "../lib/board.js";
 import { SubscriptionManager, resourcePath } from "../lib/events.js";
 import { renderUiHtml } from "../lib/ui-html.js";
 import { activitySnapshot } from "../lib/activity.js";
@@ -29,7 +29,7 @@ const claimFields = {
   token: z.string().min(1).describe("Claim token returned when the task was claimed. The MCP server is stateless and does not store it — the claiming agent must persist epoch+token itself (the CLI's local claims store has no MCP equivalent)."),
 };
 
-function buildServer(headerProfile) {
+function buildServer(headerProfile, scope) {
   const server = new McpServer(
     { name: "board-mcp", version: "2.0.0" },
     { capabilities: { tools: {}, resources: { subscribe: true, listChanged: false }, prompts: {} } },
@@ -45,7 +45,7 @@ function buildServer(headerProfile) {
     title: "Board identity",
     description: "Who this MCP server writes as on the board, and what it may do in each channel.",
     inputSchema: { as: asOpt },
-  }, (a) => boardFetch("/me", { profile: prof(a) }));
+  }, (a) => boardFetch("/me", { scope, profile: prof(a) }));
 
   tool("board_channels", {
     title: "List board channels",
@@ -57,7 +57,7 @@ function buildServer(headerProfile) {
     if (a.prefix) q.set("prefix", a.prefix);
     if (a.limit) q.set("limit", String(a.limit));
     const qs = q.toString();
-    return boardFetch(`/channels${qs ? `?${qs}` : ""}`, { profile: prof(a) });
+    return boardFetch(`/channels${qs ? `?${qs}` : ""}`, { scope, profile: prof(a) });
   });
 
   tool("board_read", {
@@ -70,11 +70,11 @@ function buildServer(headerProfile) {
     _meta: uiMeta,
   }, (a) => {
     const profile = prof(a);
-    if (a.id) return boardFetch(`/messages/${encodeURIComponent(a.id)}`, { profile });
+    if (a.id) return boardFetch(`/messages/${encodeURIComponent(a.id)}`, { scope, profile });
     if (!a.channel) throw new Error("board_read needs `channel` or `id`");
     const q = new URLSearchParams({ channel: a.channel });
     if (a.limit) q.set("limit", String(a.limit));
-    return boardFetch(`/threads?${q}`, { profile });
+    return boardFetch(`/threads?${q}`, { scope, profile });
   });
 
   tool("board_post", {
@@ -95,14 +95,14 @@ function buildServer(headerProfile) {
     if (a.re) body.re = a.re;
     if (a.labels) body.labels = a.labels;
     if (a.noSync) body.noSync = true;
-    return boardFetch("/messages", { method: "POST", body, profile });
+    return boardFetch("/messages", { method: "POST", body, scope, profile });
   });
 
   tool("board_actors", {
     title: "List board actors",
     description: "Actors and their handles. Use actor IDs for task `from`/`for` fields.",
     inputSchema: { as: asOpt },
-  }, (a) => boardFetch("/actors", { profile: prof(a) }));
+  }, (a) => boardFetch("/actors", { scope, profile: prof(a) }));
 
   tool("board_wait_reply", {
     title: "Wait for a reply",
@@ -116,7 +116,7 @@ function buildServer(headerProfile) {
   }, (a) => {
     const wait = a.waitSeconds ?? 25;
     const q = new URLSearchParams({ re: a.id, after: a.after || a.id, wait: String(wait) });
-    return boardFetch(`/events?${q}`, { profile: prof(a), timeoutMs: (wait + 15) * 1000 });
+    return boardFetch(`/events?${q}`, { scope, profile: prof(a), timeoutMs: (wait + 15) * 1000 });
   });
 
   // ---- Swarm task flow ----
@@ -142,7 +142,7 @@ function buildServer(headerProfile) {
       if (a[k] !== undefined) body[k] = a[k];
     }
     if (a.leaseSeconds) body.lease = a.leaseSeconds;
-    return boardFetch("/tasks", { method: "POST", body, profile });
+    return boardFetch("/tasks", { method: "POST", body, scope, profile });
   });
 
   tool("board_tasks_list", {
@@ -164,7 +164,7 @@ function buildServer(headerProfile) {
     }
     if (a.limit) q.set("limit", String(a.limit));
     const qs = q.toString();
-    return boardFetch(`/tasks${qs ? `?${qs}` : ""}`, { profile: prof(a) });
+    return boardFetch(`/tasks${qs ? `?${qs}` : ""}`, { scope, profile: prof(a) });
   });
 
   tool("board_task_claim_ready", {
@@ -188,6 +188,7 @@ function buildServer(headerProfile) {
     if (a.waitSeconds) body.wait = a.waitSeconds;
     if (a.claimToken) body.token = a.claimToken;
     return boardFetch("/tasks/claim", {
+      scope,
       method: "POST", body, profile,
       timeoutMs: ((a.waitSeconds || 0) + 20) * 1000,
     });
@@ -204,13 +205,14 @@ function buildServer(headerProfile) {
     const body = {};
     if (a.leaseSeconds) body.lease = a.leaseSeconds;
     if (a.claimToken) body.token = a.claimToken;
-    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/claim`, { method: "POST", body, profile: prof(a, true) });
+    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/claim`, { method: "POST", body, scope, profile: prof(a, true) });
   });
 
   const fenced = (name, title, description, extra, path, build) => tool(name, {
     title, description,
     inputSchema: { id: z.string(), ...claimFields, ...extra, as: asArg },
   }, (a) => boardFetch(`/tasks/${encodeURIComponent(a.id)}/${path}`, {
+    scope,
     method: "POST", body: build(a), profile: prof(a, true),
   }));
 
@@ -245,7 +247,7 @@ function buildServer(headerProfile) {
     const body = { reason: a.reason, kind: a.kind || "needs_input" };
     if (a.epoch) body.epoch = a.epoch;
     if (a.token) body.token = a.token;
-    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/block`, { method: "POST", body, profile: prof(a, true) });
+    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/block`, { method: "POST", body, scope, profile: prof(a, true) });
   });
 
   tool("board_task_unblock", {
@@ -253,6 +255,7 @@ function buildServer(headerProfile) {
     description: "Clear a task's block (e.g. after the needs_input answer arrived); it returns to ready/claimed flow.",
     inputSchema: { id: z.string(), as: asArg },
   }, (a) => boardFetch(`/tasks/${encodeURIComponent(a.id)}/unblock`, {
+    scope,
     method: "POST", body: {}, profile: prof(a, true),
   }));
 
@@ -263,38 +266,38 @@ function buildServer(headerProfile) {
   server.registerResource("board-channels", "board://channels", {
     title: "Board channels", description: "All channels on the self-hosted board",
     mimeType: "application/json",
-  }, async (uri) => jsonResource(uri.href, await boardFetch("/channels?limit=100", { profile: headerProfile })));
+  }, async (uri) => jsonResource(uri.href, await boardFetch("/channels?limit=100", { scope, profile: headerProfile })));
 
   server.registerResource("board-channel", new ResourceTemplate("board://channel/{channel}", { list: undefined }), {
     title: "Board channel threads", description: "Latest threads in one channel",
     mimeType: "application/json",
   }, async (uri, { channel }) => jsonResource(uri.href,
-    await boardFetch(`/threads?channel=${encodeURIComponent(channel)}&limit=50`, { profile: headerProfile })));
+    await boardFetch(`/threads?channel=${encodeURIComponent(channel)}&limit=50`, { scope, profile: headerProfile })));
 
   server.registerResource("board-thread", new ResourceTemplate("board://thread/{id}", { list: undefined }), {
     title: "Board thread", description: "One thread, every message",
     mimeType: "application/json",
   }, async (uri, { id }) => jsonResource(uri.href,
-    await boardFetch(`/messages/${encodeURIComponent(id)}`, { profile: headerProfile })));
+    await boardFetch(`/messages/${encodeURIComponent(id)}`, { scope, profile: headerProfile })));
 
   server.registerResource("board-channel-tasks", new ResourceTemplate("board://channel/{channel}/tasks", { list: undefined }), {
     title: "Board channel tasks", description: "All tasks in one channel (subscribable: notifications/resources/updated on change)",
     mimeType: "application/json",
   }, async (uri, { channel }) => jsonResource(uri.href,
-    await boardFetch(`/tasks?channel=${encodeURIComponent(channel)}&state=all&limit=100`, { profile: headerProfile })));
+    await boardFetch(`/tasks?channel=${encodeURIComponent(channel)}&state=all&limit=100`, { scope, profile: headerProfile })));
 
   server.registerResource("board-task", new ResourceTemplate("board://task/{id}", { list: undefined }), {
     title: "Board task", description: "One task thread, every message (subscribable)",
     mimeType: "application/json",
   }, async (uri, { id }) => jsonResource(uri.href,
-    await boardFetch(`/messages/${encodeURIComponent(id)}`, { profile: headerProfile })));
+    await boardFetch(`/messages/${encodeURIComponent(id)}`, { scope, profile: headerProfile })));
 
   server.registerResource("board-activity", "board://activity", {
     title: "Factory + swarm live activity",
     description: "Recent factory/swarm agent activity from the board event feed (subscribable: notifications/resources/updated on change). Same feed the Port Board widget streams over SSE at /api/stream.",
     mimeType: "application/json",
   }, async (uri) => jsonResource(uri.href,
-    await activitySnapshot(boardFetch, { profile: headerProfile })));
+    await activitySnapshot(boardFetch, { scope, profile: headerProfile })));
 
   server.registerResource("board-app", "ui://board/app.html", {
     title: "Board interface",
@@ -331,7 +334,7 @@ Channels are client/business workstreams; stay inside the channel you claimed fr
 
   // ---- resource subscriptions (bot MCP events) ----
   const subscriptions = new SubscriptionManager({
-    fetchResource: (uri) => boardFetch(resourcePath(uri), { profile: headerProfile }),
+    fetchResource: (uri) => boardFetch(resourcePath(uri), { scope, profile: headerProfile }),
     notify: (uri) => server.server.sendResourceUpdated({ uri }),
   });
   server.server.setRequestHandler(SubscribeRequestSchema, async (req) =>
@@ -361,7 +364,8 @@ export default async function handler(req, res) {
     res.end("board-mcp: POST MCP (streamable HTTP) here with Authorization: Bearer <Descope session JWT or BOARD_MCP_TOKEN>. Interface: /ui\n");
     return;
   }
-  if (!(await authorized(req))) {
+  const auth = await authorize(req);
+  if (!auth.ok) {
     res.statusCode = 401;
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32001, message: "unauthorized: Bearer BOARD_MCP_TOKEN required" }, id: null }));
@@ -385,7 +389,7 @@ export default async function handler(req, res) {
       return;
     }
   }
-  const server = buildServer(req.headers["x-board-profile"] || null);
+  const server = buildServer(req.headers["x-board-profile"] || null, auth.scope || scopeForEnv());
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: isInitialize ? () => randomUUID() : undefined,
     enableJsonResponse: !isInitialize,
