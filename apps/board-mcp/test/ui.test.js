@@ -29,3 +29,12 @@ test("renderUiHtml without config still renders (gate explains)", () => {
   assert.match(html, /"projectId":""/);
   assert.match(html, /Descope is not configured/);
 });
+
+import handler from "../api/ui.js";
+test("Board Live iframe allows EU Port origin", () => {
+  const headers = {};
+  const res = { setHeader(k,v){headers[k]=v;}, end(){} };
+  handler({}, res);
+  assert.match(headers["content-security-policy"], /frame-ancestors[^;]*https:\/\/app\.port\.io/);
+  assert.match(headers["content-security-policy"], /frame-ancestors[^;]*https:\/\/\*\.port\.io/);
+});
