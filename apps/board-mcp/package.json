@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@descope/node-sdk": "3.1.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@vercel/oidc": "3.8.10",
     "zod": "^4.6.5"
@@ -13,6 +14,6 @@
   "type": "module",
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test test/events.test.js"
+    "test": "node --test test/auth.test.js test/events.test.js"
   }
 }

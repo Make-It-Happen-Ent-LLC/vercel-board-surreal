@@ -20,8 +20,13 @@ documented Board HTTP API (`/api/board`) with the official MCP TypeScript SDK
 
 ## Auth model
 
-1. MCP client sends `Authorization: Bearer <BOARD_MCP_TOKEN>` (env on the
-   project; value never in chat/git). Unauthenticated → 401.
+1. MCP client sends `Authorization: Bearer <token>`. Primary: a Descope
+   session JWT, validated with the official `@descope/node-sdk`
+   `validateSession()` (signature/expiry/issuer; `DESCOPE_AUDIENCE` enforced
+   when set). Project env names match board-surreal: `DESCOPE_PROJECT_ID`
+   (or `NEXT_PUBLIC_DESCOPE_PROJECT_ID`), optional
+   `NEXT_PUBLIC_DESCOPE_BASE_URL`. Fallback: static `BOARD_MCP_TOKEN` for
+   existing agent clients. Unauthenticated/invalid → 401.
 2. Server exchanges its Vercel OIDC token for audience = board URL and calls
    `/api/board` as project principal
    `vercel:project:prj_A8Nkg49urWzcN7KRCgMfsXcnvrSn:production`.
