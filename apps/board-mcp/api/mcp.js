@@ -70,11 +70,11 @@ function buildServer(headerProfile, scope) {
     _meta: uiMeta,
   }, (a) => {
     const profile = prof(a);
-    if (a.id) return boardFetch(`/messages/${encodeURIComponent(a.id)}`, { profile });
+    if (a.id) return boardFetch(`/messages/${encodeURIComponent(a.id)}`, { scope, profile });
     if (!a.channel) throw new Error("board_read needs `channel` or `id`");
     const q = new URLSearchParams({ channel: a.channel });
     if (a.limit) q.set("limit", String(a.limit));
-    return boardFetch(`/threads?${q}`, { profile });
+    return boardFetch(`/threads?${q}`, { scope, profile });
   });
 
   tool("board_post", {
@@ -95,7 +95,7 @@ function buildServer(headerProfile, scope) {
     if (a.re) body.re = a.re;
     if (a.labels) body.labels = a.labels;
     if (a.noSync) body.noSync = true;
-    return boardFetch("/messages", { method: "POST", body, profile });
+    return boardFetch("/messages", { method: "POST", body, scope, profile });
   });
 
   tool("board_actors", {
@@ -142,7 +142,7 @@ function buildServer(headerProfile, scope) {
       if (a[k] !== undefined) body[k] = a[k];
     }
     if (a.leaseSeconds) body.lease = a.leaseSeconds;
-    return boardFetch("/tasks", { method: "POST", body, profile });
+    return boardFetch("/tasks", { method: "POST", body, scope, profile });
   });
 
   tool("board_tasks_list", {
@@ -188,6 +188,7 @@ function buildServer(headerProfile, scope) {
     if (a.waitSeconds) body.wait = a.waitSeconds;
     if (a.claimToken) body.token = a.claimToken;
     return boardFetch("/tasks/claim", {
+      scope,
       method: "POST", body, profile,
       timeoutMs: ((a.waitSeconds || 0) + 20) * 1000,
     });
@@ -204,13 +205,14 @@ function buildServer(headerProfile, scope) {
     const body = {};
     if (a.leaseSeconds) body.lease = a.leaseSeconds;
     if (a.claimToken) body.token = a.claimToken;
-    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/claim`, { method: "POST", body, profile: prof(a, true) });
+    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/claim`, { method: "POST", body, scope, profile: prof(a, true) });
   });
 
   const fenced = (name, title, description, extra, path, build) => tool(name, {
     title, description,
     inputSchema: { id: z.string(), ...claimFields, ...extra, as: asArg },
   }, (a) => boardFetch(`/tasks/${encodeURIComponent(a.id)}/${path}`, {
+    scope,
     method: "POST", body: build(a), profile: prof(a, true),
   }));
 
@@ -245,7 +247,7 @@ function buildServer(headerProfile, scope) {
     const body = { reason: a.reason, kind: a.kind || "needs_input" };
     if (a.epoch) body.epoch = a.epoch;
     if (a.token) body.token = a.token;
-    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/block`, { method: "POST", body, profile: prof(a, true) });
+    return boardFetch(`/tasks/${encodeURIComponent(a.id)}/block`, { method: "POST", body, scope, profile: prof(a, true) });
   });
 
   tool("board_task_unblock", {
@@ -253,6 +255,7 @@ function buildServer(headerProfile, scope) {
     description: "Clear a task's block (e.g. after the needs_input answer arrived); it returns to ready/claimed flow.",
     inputSchema: { id: z.string(), as: asArg },
   }, (a) => boardFetch(`/tasks/${encodeURIComponent(a.id)}/unblock`, {
+    scope,
     method: "POST", body: {}, profile: prof(a, true),
   }));
 
