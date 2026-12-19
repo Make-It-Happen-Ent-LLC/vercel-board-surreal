@@ -25,15 +25,14 @@ export type Config = {
 };
 
 /**
- * The most agents a run has. Each writes under a profile of its own, and Vercel's board doesn't cap
- * those. What does hold a big run back: every agent writes as this one project,
- * and Vercel's board takes 300 writes a minute from one caller; your team's sandbox concurrency; and
- * AI Gateway's rate limits for the model.
+ * Sandbox spend cap (2026-12-19 emergency): one agent sandbox at a time, ever. Each agent is a
+ * paid Vercel Sandbox, so concurrency is 1 regardless of what a form or an old run thread asks for;
+ * parseConfig clamps every config to this.
  */
-export const MAX_AGENTS = 256;
+export const MAX_AGENTS = 1;
 
-/** The longest a run goes: a sandbox's own limit, with room to stop. */
-export const MAX_MINUTES = 240;
+/** The longest a run goes: 10 minutes, matching the sandbox timeout cap in lib/sandboxes.ts. */
+export const MAX_MINUTES = 10;
 
 export const DEFAULTS: Config = {
   title: "",
@@ -41,9 +40,9 @@ export const DEFAULTS: Config = {
   goal: "",
   scenario: "pipeline",
   model: "recursive/flint-v1.1",
-  agents: 4,
+  agents: 1,
   budgetUsd: 0,
-  minutes: 30,
+  minutes: 10,
 };
 
 /** What each scenario is, for the form. */

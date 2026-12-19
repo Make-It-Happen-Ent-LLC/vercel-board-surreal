@@ -241,18 +241,30 @@ export async function reconcile(slug: string, board: Board = team(), boxes: Sand
     if (root.labels.up !== String(count)) await board.label(found.id, { set: { up: String(count) } });
   };
   if (missing.length === 0) return upLabel(up.length);
-  const timeoutMs = Math.max(10 * 60_000, found.prepared!.deadline - Date.now() + 5 * 60_000);
+  // No respawn on lease expiry / a dead runner (2026-12-19 emergency): a replacement agent may
+  // start only after a task has settled since the last start (normal sequential progression, e.g.
+  // planner -> work). An agent that vanished mid-claim with nothing settled gets no successor;
+  // the run ends at its <=10m deadline and teardown deletes its sandboxes. The label records
+  // "<starts>:<settled at last start>" on the run thread, so any reconcile sees it.
+  const settled = now.counts.completed + now.counts.failed + now.counts.canceled;
+  const [startsRaw, settledRaw] = (root.labels.agentStarts ?? "0:0").split(":");
+  const starts = Number(startsRaw) || 0;
+  if (starts > 0 && settled <= (Number(settledRaw) || 0)) return upLabel(up.length);
+  const timeoutMs = Math.min(10 * 60_000, Math.max(60_000, found.prepared!.deadline - Date.now()));
   const listed = models();
   const started = await inBatches(missing, START_AT_ONCE, START_FOR_MS, async (n) => boxes.startAgent(slug, n, await runnerConfig(found, n, listed), { timeoutMs, write }));
   const failed = started.flatMap((result) => (result.status === "rejected" ? [message(result.reason)] : []));
   const ok = started.length - failed.length;
-  if (ok) await say(board, found.id, `Started ${ok} ${ok === 1 ? "agent" : "agents"}: ${up.length + ok} of ${agents} up.`);
+  if (ok) {
+    await board.label(found.id, { set: { agentStarts: `${starts + ok}:${settled}` } });
+    await say(board, found.id, `Started ${ok} ${ok === 1 ? "agent" : "agents"}: ${up.length + ok} of ${agents} up.`);
+  }
   await upLabel(up.length + ok);
   if (failed.length) await say(board, found.id, `Couldn't start ${failed.length} ${failed.length === 1 ? "agent" : "agents"}: ${failed[0]}`);
 }
 
 /** How many agents' sandboxes are forked at once, and for how long one reconcile starts more: the next one starts the rest. */
-const START_AT_ONCE = 16;
+const START_AT_ONCE = 1;
 const START_FOR_MS = 200_000;
 
 /** Runs `work` on each item, `size` at a time, starting no new batch after `forMs`. What wasn't started isn't in the result. */
@@ -271,18 +283,19 @@ export async function reconcileAll(board: Board = team(), boxes: Sandboxes = san
   const [labeled, newest] = await Promise.all([runs(board, 200, { torn: "no" }), runs(board, 50)]);
   const all = [...new Map([...labeled, ...newest].map((found) => [found.slug, found])).values()];
   const active = all.filter((found) => found.phase !== "preparing" && !found.torn);
-  return Promise.all(
-    active.map((found) =>
-      reconcile(found.slug, board, boxes).then(
-        () => ({ slug: found.slug }),
-        (error: unknown) => {
-          // Said where the project's logs show it: a run whose reconcile fails stops moving, and this is why.
-          console.error(`[swarm] reconcile of ${found.slug} failed:`, message(error).slice(0, 300));
-          return { slug: found.slug, error: message(error) };
-        },
-      ),
-    ),
-  );
+  // Sequential, not parallel: sandbox concurrency is 1 across runs too, so one reconcile (and at
+  // most one agent start) happens at a time.
+  const results: { slug: string; error?: string }[] = [];
+  for (const found of active) {
+    try {
+      await reconcile(found.slug, board, boxes);
+      results.push({ slug: found.slug });
+    } catch (error) {
+      console.error(`[swarm] reconcile of ${found.slug} failed:`, message(error).slice(0, 300));
+      results.push({ slug: found.slug, error: message(error) });
+    }
+  }
+  return results;
 }
 
 /** Stops a run, as the page asks: its agents stop at their next check, and its sandboxes go now. */
