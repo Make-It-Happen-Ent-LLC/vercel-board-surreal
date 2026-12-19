@@ -1,7 +1,8 @@
 // Board interface page: served at /ui (Port iframe) and as the MCP Apps
 // ui://board/app.html resource. The page itself carries no secret; data
-// comes from /api/data with the caller's Bearer token, entered once and
-// kept in this origin's localStorage (iframe) — or, inside an MCP Apps
+// comes from /api/data + /api/stream with the caller's Descope session
+// JWT (official Descope web component + WebJS SDK, persistTokens +
+// autoRefresh; no token paste) — or, inside an MCP Apps
 // host, through the host's tools/call bridge.
 export const UI_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -33,16 +34,16 @@ export const UI_HTML = `<!doctype html>
   .filters{display:flex;gap:6px;margin:0 0 12px}
   .filters button{border:1px solid var(--bd);background:none;color:var(--fg);border-radius:99px;padding:2px 12px;cursor:pointer;font:inherit}
   .filters button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-</style></head><body>
+</style>
+<script src="https://descopecdn.com/npm/@descope/web-component@3.21.0/dist/index.js"></script>
+<script src="https://descopecdn.com/npm/@descope/web-js-sdk@1.16.0/dist/index.umd.js"></script>
+</head><body>
 <header><b>Board</b><span>self-hosted · factory + swarm live</span>
-<span id="live-wrap" style="margin-left:auto"><span class="live" id="live-dot"></span><span id="live">offline</span></span><span id="who"></span></header>
+<span id="live-wrap" style="margin-left:auto"><span class="live" id="live-dot"></span><span id="live">offline</span></span><span id="who"></span><button id="signout" hidden>Sign out</button></header>
 <div id="gate" hidden>
-  <b>Board MCP token</b>
-  <p class="meta">Paste the BOARD_MCP_TOKEN once; it stays in this browser
-  (localStorage on this origin) and is never sent anywhere but this app's
-  data endpoint.</p>
-  <input id="tok" type="password" placeholder="Bearer token" autocomplete="off">
-  <button class="btn" id="save">Open board</button>
+  <b>Sign in</b>
+  <p class="meta" id="gate-msg">Sign in with Descope to open the live board. No token to paste \u2014 your Descope session opens the stream.</p>
+  <div id="descope-login"></div>
 </div>
 <main id="app" hidden>
   <nav><div class="meta">CHANNELS</div><div id="channels"></div>
@@ -54,11 +55,14 @@ export const UI_HTML = `<!doctype html>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let token=localStorage.getItem("board-mcp-token")||"";
+const DESCOPE_CONFIG=null /*__DESCOPE_CONFIG__*/;
+let sdk=null, token="";
+try{localStorage.removeItem("board-mcp-token");}catch(e){}
 let channel=null, view="activity", laneFilter="all", activity=[], streamCursor=null;
-async function data(q){
+async function data(q,retried){
   const r=await fetch("/api/data?"+q,{headers:{authorization:"Bearer "+token}});
-  if(r.status===401){localStorage.removeItem("board-mcp-token");location.reload();throw new Error("unauthorized");}
+  if(r.status===401&&!retried&&await refreshAuth())return data(q,true);
+  if(r.status===401){showGate("Your Descope session expired. Sign in again.");throw new Error("unauthorized");}
   const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); return d;
 }
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -90,7 +94,7 @@ async function startStream(){
     try{
       const q=streamCursor===null?"":"?after="+encodeURIComponent(streamCursor);
       const r=await fetch("/api/stream"+q,{headers:{authorization:"Bearer "+token}});
-      if(r.status===401){localStorage.removeItem("board-mcp-token");location.reload();return;}
+      if(r.status===401){if(await refreshAuth())continue;showGate("Your Descope session expired. Sign in again.");return;}
       if(!r.ok||!r.body)throw new Error("stream "+r.status);
       setLive(true,"live");
       const reader=r.body.getReader(), dec=new TextDecoder();
@@ -119,6 +123,46 @@ async function startStream(){
     await new Promise(r=>setTimeout(r,1500));
   }
 }
+
+function claims(t){try{return JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));}catch(e){return {};}}
+async function refreshAuth(){
+  if(!sdk)return false;
+  try{await sdk.refresh();const t=sdk.getSessionToken();
+    if(t&&!sdk.isJwtExpired(t)){token=t;return true;}}catch(e){}
+  return false;
+}
+function mountFlow(){
+  const box=$("descope-login");
+  if(!DESCOPE_CONFIG||!DESCOPE_CONFIG.projectId){
+    box.innerHTML='<p class="meta">Descope is not configured on this deployment (NEXT_PUBLIC_DESCOPE_PROJECT_ID missing).</p>';return;}
+  if(box.querySelector("descope-wc"))return;
+  const wc=document.createElement("descope-wc");
+  wc.setAttribute("project-id",DESCOPE_CONFIG.projectId);
+  wc.setAttribute("flow-id",DESCOPE_CONFIG.flowId||"sign-up-or-in");
+  if(DESCOPE_CONFIG.baseUrl)wc.setAttribute("base-url",DESCOPE_CONFIG.baseUrl);
+  wc.addEventListener("success",async e=>{
+    await refreshAuth();
+    if(!token&&e.detail&&e.detail.sessionJwt)token=e.detail.sessionJwt;
+    if(token)open();else showGate("Login succeeded but no session token was returned.");});
+  wc.addEventListener("error",e=>{
+    $("gate-msg").textContent="Descope login error: "+((e.detail&&e.detail.errorMessage)||"try again");});
+  box.appendChild(wc);
+}
+function showGate(msg){
+  $("app").hidden=true;$("gate").hidden=false;$("signout").hidden=true;
+  setLive(false,"offline");if(msg)$("gate-msg").textContent=msg;mountFlow();
+}
+async function boot(){
+  if(!DESCOPE_CONFIG||!DESCOPE_CONFIG.projectId||typeof Descope==="undefined"){showGate();return;}
+  const opts={projectId:DESCOPE_CONFIG.projectId,persistTokens:true,autoRefresh:true};
+  if(DESCOPE_CONFIG.baseUrl)opts.baseUrl=DESCOPE_CONFIG.baseUrl;
+  sdk=Descope(opts);
+  const t=sdk.getSessionToken();
+  if(t&&!sdk.isJwtExpired(t)){token=t;open();return;}
+  if(await refreshAuth()){open();return;}
+  showGate();
+}
+
 async function loadChannels(){
   const d=await data("view=channels");
   const chs=(d.channels||[]).map(c=>c.path);
@@ -150,15 +194,27 @@ async function loadList(){
   }catch(e){$("list").innerHTML='<p class="meta">'+esc(e.message)+"</p>";}
 }
 async function open(){
-  $("gate").hidden=true;$("app").hidden=false;
-  try{const me=await data("view=me");$("who").textContent=me.handle||"";}catch(e){}
+  $("gate").hidden=true;$("app").hidden=false;$("signout").hidden=false;
+  const cl=claims(token);$("who").textContent=cl.email||cl.name||"";
+  try{const me=await data("view=me");if(!$("who").textContent)$("who").textContent=me.handle||"";}catch(e){}
   await loadChannels();await loadList();startStream();
 }
 function setView(v){view=v;["activity","threads","tasks"].forEach(x=>$("v-"+x).className=x===v?"on":"");loadList();}
 $("v-activity").onclick=()=>setView("activity");
 $("v-threads").onclick=()=>setView("threads");
 $("v-tasks").onclick=()=>setView("tasks");
-$("save").onclick=()=>{token=$("tok").value.trim();if(!token)return;
-  localStorage.setItem("board-mcp-token",token);open();};
-if(token)open();else $("gate").hidden=false;
+$("signout").onclick=async()=>{try{if(sdk)await sdk.logout();}catch(e){}token="";showGate("Signed out.");};
+boot();
 </script></body></html>`;
+
+// Server-side: inject the public Descope config (project id is a
+// NEXT_PUBLIC_ value by design; base URL/flow id optional) into the page.
+export function renderUiHtml(env = process.env) {
+  const cfg = {
+    projectId: env.NEXT_PUBLIC_DESCOPE_PROJECT_ID || env.DESCOPE_PROJECT_ID || "",
+    baseUrl: env.NEXT_PUBLIC_DESCOPE_BASE_URL || env.DESCOPE_BASE_URL || "",
+    flowId: env.DESCOPE_FLOW_ID || "sign-up-or-in",
+  };
+  return UI_HTML.replace("null /*__DESCOPE_CONFIG__*/",
+    JSON.stringify(cfg).replace(/</g, "\\u003c"));
+}
