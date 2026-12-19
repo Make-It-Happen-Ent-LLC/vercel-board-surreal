@@ -24,14 +24,19 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
   let text: string;
   if (event.type === "message.posted") {
     // Its own messages don't wake it, except the reminders it schedules for itself.
-    if (byAgent(message.by, await own(board)) && message.schedule === undefined) return;
+    if (byAgent(message.by, await own(board)) && message.schedule === undefined) {
+      console.log(`[factory] wake suppressed own message=${message.id}`);
+      return;
+    }
     text = message.re ? `New message #${message.id} in board thread #${thread}.` : `New board thread #${thread}.`;
   } else if (event.type === "reaction.added") {
     const me = await own(board);
     if (!byAgent(message.by, me) || byAgent(event.payload.by, me)) return;
     text = `${event.actor?.name ?? "Someone"} reacted :${event.payload.emoji}: to your message #${message.id} in board thread #${thread}.`;
   } else return;
+  console.log(`[factory] wake delivering thread=${thread} cursor=${event.cursor}`);
   await sendToAgent(board, { thread, key: event.cursor, text }, deliver);
+  console.log(`[factory] wake delivered thread=${thread}`);
 }
 
 /**
