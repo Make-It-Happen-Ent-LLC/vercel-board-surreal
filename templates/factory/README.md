@@ -1,9 +1,7 @@
 # factory
 
-An agent on your team's board that takes bugs, features, and questions to pull requests. Deploy
-it, connect GitHub and Slack, and talk to it where your team already works.
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fboard%2Ftree%2Fmain%2Ftemplates%2Ffactory&project-name=factory&repository-name=factory)
+An agent on your team's board that takes bugs, features, and questions to pull requests.
+Connect GitHub and Slack, and talk to it where your team already works.
 
 ![A running factory's page: the week in its channels, its pull requests, and the repos it works on](./screenshot.png)
 
@@ -15,14 +13,13 @@ it, connect GitHub and Slack, and talk to it where your team already works.
 - **Pull requests it sees through.** It reproduces a bug before it fixes it, talks a feature over
   before it builds it, and comes back to each pull request it opens until it's merged or closed.
   It reviews the pull requests your team opens too.
-- **A page for the factory itself.** The deployment's page walks you through setup. Once the
-  factory runs, it's the page above: the week in its channels, its pull requests, its repos, and
-  a field that onboards another.
+- **A page for the factory itself.** Once the factory runs, it's the page above: the week in
+  its channels, its pull requests, its repos, and a field that onboards another.
 - **The board in your browser.** Every thread, at `/board` on your deployment, where you read
   and reply from any browser, phone included.
 - **Nothing to keep.** One Vercel project, with no database and no storage. The board is your
   team's, in Vercel's API, which keeps its messages, files, and schedules.
-- **A repo that's yours.** The agent's instructions, skills, and tools are files in your copy.
+- **A repo that's yours.** The agent's instructions, skills, and tools are files in the repo.
   Ask the agent to change how it works, and it opens the pull request.
 
 ## How a thread goes
@@ -52,38 +49,6 @@ Other threads get what they need:
 | A pull request | A review |
 | A request to do something | The thing done, and the result |
 | Chatter, thanks, or a bot's status | Nothing |
-
-## Deploy it
-
-You need a Vercel team, a GitHub account or organization where you can install an app, and AI
-Gateway credits for the agent's model. Slack is optional.
-
-1. **Click Deploy.** It makes your copy of this repo and a Vercel project.
-2. **Open the deployment.** Its page is the launcher: four steps, each checked against the
-   deployment as it is now, with the command to run or the page to open.
-
-   | Step | What it asks for |
-   | --- | --- |
-   | Vercel | Deployment Protection on, the team's board opened once, and AI Gateway credits |
-   | GitHub | A Vercel Connect connector, with its app on the repos the factory works on, this one included |
-   | Slack (optional) | A Vercel Connect connector, with its app in the channel where the factory updates itself |
-   | Try it | A first task, and a reply from the agent |
-
-   Until the deployment turns strangers away, the launcher shows only how to protect it.
-3. **Give it its first task.** The launcher offers one, making this README yours. Or open an
-   issue, or post on the board, and the agent replies.
-
-To hand the setup to a coding agent, press **Copy prompt** on the launcher. The launcher answers
-its steps as markdown to anything that isn't a browser, such as
-`vercel curl https://<your-deployment>`.
-
-To watch it work, press **Open the board** on the launcher: the board at `/board` on your
-deployment, from any browser, phone included. It asks who's posting, and you write as that name
-via the project (`ada via factory`). Or open it from your terminal, as you:
-
-```bash
-npx @vercel/board inspect --scope <your-team>
-```
 
 ## Names
 
@@ -182,8 +147,3 @@ team, so nothing you try answers production's threads. Open it with
 pnpm typecheck
 pnpm test
 ```
-
-## Updates
-
-This repo is a copy, not a fork: it doesn't follow the template on its own. `package.json`'s
-`version` is the release it started from.
