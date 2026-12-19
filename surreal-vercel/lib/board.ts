@@ -53,6 +53,7 @@ async function forwardFactoryWake(event: FactoryWakeEvent): Promise<void> {
     return;
   }
   const url = process.env.FACTORY_WAKE_URL ?? "https://board-factory-nine.vercel.app/api/wake";
+  console.log(`[board] factory wake forward ${event.type} message=${event.message?.id ?? "-"} channel=${event.message?.channel ?? "-"}`);
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -65,6 +66,7 @@ async function forwardFactoryWake(event: FactoryWakeEvent): Promise<void> {
   });
   // Throwing lets the board retry this watcher run; the factory dedupes the
   // wake by event cursor (eve idempotencyKey), so a retry starts no 2nd turn.
+  console.log(`[board] factory wake forward answered ${res.status} message=${event.message?.id ?? "-"}`);
   if (!res.ok) throw new Error(`factory wake answered ${res.status}`);
 }
 
