@@ -25,9 +25,16 @@ export const team = board({
   backend,
   sync: {
     linear: linear("linear/board-surreal", async (sync) => {
-      if (sync.direction === "in") return void (await sync.import("skys-the-limit"));
+      if (sync.direction === "in") {
+        // Client routing: a Linear issue labeled `dj-ys` lands in the dj-ys
+        // client channel; everything else in this team is Sky's the Limit.
+        // (Comment events carry no labels; their thread is already placed.)
+        const labels = (sync.event as { raw?: { data?: { labels?: { name?: string }[] } } }).raw?.data?.labels ?? [];
+        const djys = labels.some((label) => label.name?.toLowerCase() === "dj-ys");
+        return void (await sync.import(djys ? "dj-ys" : "skys-the-limit"));
+      }
       if (sync.target !== null) return sync.deliver();
-      if (sync.message.channel === "skys-the-limit") await sync.start("STL");
+      if (sync.message.channel === "skys-the-limit" || sync.message.channel === "dj-ys") await sync.start("STL");
     }),
     // Factory GitHub sync lives in the board's own config (one board). Connector
     // github/board-factory must be attached to board-surreal with trigger
@@ -49,5 +56,49 @@ export const team = board({
       "C0CTXG06RA7": "make-it-happen", // #make-it-happen,
       "#board-factory-rsi": "project-board-factory/rsi",
     })),
+  },
+  // DJ YS label watchers. Linear labels arrive as board labels `tag.<label>`
+  // (tag.agent-ready, tag.needs-review, tag.blocked-external). Labeling a
+  // DJ YS issue `agent-ready` in Linear makes its board thread a claimable
+  // task for Make-It-Happen-Ent-LLC/dj-ys-official, free model only.
+  watch: {
+    djys_agent_ready: {
+      tail: "dj-ys --label tag.agent-ready",
+      run: async ({ event, board }) => {
+        const message = event.message;
+        if (!message) return;
+        const root = message.re ?? message.id;
+        if (message.labels?.["board.task"]) return; // already a task
+        if (event.type === "labels.changed" && !event.payload.set["tag.agent-ready"]) return;
+        if (event.type !== "labels.changed" && !(event.type === "message.posted" && message.re === null)) return;
+        await board.tasks.create({ re: root }, { labels: {
+          repo: "Make-It-Happen-Ent-LLC/dj-ys-official",
+          project: "dj-ys",
+          step: "fix",
+          model: "recursive/flint-v1.1",
+        } });
+        await board.reply(root,
+          "Agent-ready: this thread is now a claimable task for Make-It-Happen-Ent-LLC/dj-ys-official " +
+          "(free model recursive/flint-v1.1 only). Claim it, work on a branch, open a PR; " +
+          "merge only when checks pass and a distinct reviewer approves. Never push to main.");
+      },
+    },
+    djys_needs_review: {
+      tail: "dj-ys --label tag.needs-review",
+      run: async ({ event, board }) => {
+        if (event.type !== "labels.changed" || !event.payload.set["tag.needs-review"] || !event.message) return;
+        await board.reply(event.message.re ?? event.message.id,
+          "Needs review: a distinct reviewer (not the author) checks the PR and CI before merge.");
+      },
+    },
+    djys_blocked: {
+      tail: "dj-ys --label tag.blocked-external",
+      run: async ({ event, board }) => {
+        if (event.type !== "labels.changed" || !event.payload.set["tag.blocked-external"] || !event.message) return;
+        const root = event.message.re ?? event.message.id;
+        try { await board.tasks.block(root, "blocked-external label in Linear"); } catch { /* not a task yet */ }
+        await board.reply(root, "Blocked externally: held until the external blocker clears; remove the label to resume.");
+      },
+    },
   },
 });
