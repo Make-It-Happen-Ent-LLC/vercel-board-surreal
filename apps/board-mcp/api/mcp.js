@@ -18,6 +18,7 @@ import { SubscribeRequestSchema, UnsubscribeRequestSchema } from "@modelcontextp
 import { authorized, boardFetch, profileFor } from "../lib/board.js";
 import { SubscriptionManager, resourcePath } from "../lib/events.js";
 import { UI_HTML } from "../lib/ui-html.js";
+import { activitySnapshot } from "../lib/activity.js";
 
 const ok = (data) => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }] });
 const fail = (err) => ({ isError: true, content: [{ type: "text", text: String(err?.message || err) }] });
