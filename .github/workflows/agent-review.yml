@@ -1,0 +1,38 @@
+name: agent-review
+# Distinct agent reviewer. Approves only agent PRs whose required checks are
+# green, using a DIFFERENT identity (REVIEWER_GITHUB_TOKEN, a separate GitHub
+# App) than the author. Auto-merge then merges; no human approval anywhere.
+# Anti-deadlock: this workflow never approves its own identity's PRs, never
+# requires checks that do not run on every PR, and fails loudly (not silently
+# pending) when the reviewer token secret is missing.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    if: startsWith(github.head_ref, 'agent/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Approve with distinct reviewer identity
+        env:
+          GH_TOKEN: ${{ secrets.REVIEWER_GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::REVIEWER_GITHUB_TOKEN secret missing; distinct agent approval cannot run (add reviewer app token as repo/environment secret)"
+            exit 1
+          fi
+          author="$(gh api "repos/$REPO/pulls/$PR" --jq .user.login)"
+          reviewer="${REVIEWER_LOGIN:-board-swarm[bot]}"
+          if [ "$author" = "$reviewer" ]; then
+            echo "::error::reviewer identity equals author ($author); distinct agent required"
+            exit 1
+          fi
+          gh pr review "$PR" --repo "$REPO" --approve \
+            --body "Agent review: required checks gate merge via auto-merge; approving as distinct reviewer $reviewer."

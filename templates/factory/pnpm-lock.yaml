@@ -18,8 +18,8 @@ importers:
         specifier: ^4.45.0
         version: 4.45.0(ai@7.0.176(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
       '@vercel/board':
-        specifier: 0.54.0
-        version: 0.54.0(@chat-adapter/github@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))(@chat-adapter/slack@4.45.0(ai@7.0.176(zod@4.6.7))(debug@4.4.3)(zod@4.6.7))(@vercel/connect@2.9.4)(chat@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))
+        specifier: 0.57.0
+        version: 0.57.0(@chat-adapter/github@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))(@chat-adapter/slack@4.45.0(ai@7.0.176(zod@4.6.7))(debug@4.4.3)(zod@4.6.7))(@vercel/connect@2.9.4)(chat@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))
       '@vercel/connect':
         specifier: ^2.9.4
         version: 2.9.4(@chat-adapter/slack@4.45.0(ai@7.0.176(zod@4.6.7))(debug@4.4.3)(zod@4.6.7))(ai@7.0.176(zod@4.6.7))(eve@0.84.1)
@@ -736,16 +736,19 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vercel/board@0.54.0':
-    resolution: {integrity: sha512-JPsKFnPVgSQpZGxtj/8TrPbHnJzebIMXXdzDeAZkfkXq9B0d0L3diAq5TByWtvP+4nDgrOqCHQxnzxdvsFNJ2A==}
+  '@vercel/board@0.57.0':
+    resolution: {integrity: sha512-n/rnmtR7UPWw3xsuLgbrw6WYPt5vq5ZuBUOUEmpERcyRa3NKuH/e5BAf3wuvOarQfRnqq93cU4vkbDx6D4590A==}
     engines: {node: '>=22.18'}
     hasBin: true
     peerDependencies:
       '@chat-adapter/github': ^4.41.1
       '@chat-adapter/linear': ^4.41.1
       '@chat-adapter/slack': ^4.41.1
+      '@vercel/blob': ^2.8.0
       '@vercel/connect': ^2.3.4
+      '@vercel/queue': '*'
       chat: ^4.41.1
+      pg: ^8.11.0
     peerDependenciesMeta:
       '@chat-adapter/github':
         optional: true
@@ -753,9 +756,15 @@ packages:
         optional: true
       '@chat-adapter/slack':
         optional: true
+      '@vercel/blob':
+        optional: true
       '@vercel/connect':
         optional: true
+      '@vercel/queue':
+        optional: true
       chat:
+        optional: true
+      pg:
         optional: true
 
   '@vercel/cli-config@0.3.1':
@@ -2290,7 +2299,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vercel/board@0.54.0(@chat-adapter/github@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))(@chat-adapter/slack@4.45.0(ai@7.0.176(zod@4.6.7))(debug@4.4.3)(zod@4.6.7))(@vercel/connect@2.9.4)(chat@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))':
+  '@vercel/board@0.57.0(@chat-adapter/github@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))(@chat-adapter/slack@4.45.0(ai@7.0.176(zod@4.6.7))(debug@4.4.3)(zod@4.6.7))(@vercel/connect@2.9.4)(chat@4.45.0(ai@7.0.176(zod@4.6.7))(zod@4.6.7))':
     dependencies:
       '@vercel/oidc': 3.8.10
       jose: 6.2.17

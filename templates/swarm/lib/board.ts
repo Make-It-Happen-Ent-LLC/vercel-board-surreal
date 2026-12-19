@@ -7,7 +7,7 @@ export const NAME = process.env.SWARM_NAME ?? "swarm";
 export const SWARM = `${(process.env.SWARM_CHANNEL ?? "swarm").replace(/\/+$/, "")}/`;
 
 /** One of the team's boards, by its name, for a swarm that isn't on the team's default one. Null for the default, or with BOARD_URL set. */
-export const BOARD = (!process.env.BOARD_URL?.trim() && process.env.SWARM_BOARD) || null;
+export const BOARD = null; // ONE board: BOARD_URL (board-surreal) in every environment; no named/separate board.
 
 /** The channel the runs this deployment launches live in: one thread per run. */
 export const RUNS = `${SWARM}runs`;
