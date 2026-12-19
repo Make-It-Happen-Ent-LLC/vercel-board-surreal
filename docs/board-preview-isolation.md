@@ -11,8 +11,9 @@ cmd env only, never in run variables/logs):
   board-swarm) has an Ignored Build Step diffing its root directory plus
   top-level manifests, `enableAffectedProjectsDeployments`, git comments off
   (Vercel Bot comments off; other bots may comment), and
-  `git.deploymentEnabled` branch patterns in each `vercel.json`. Proof: a
-  board-mcp-only commit canceled factory/swarm deployments in ~1.4 s with
+  `git.deploymentEnabled` branch patterns in each `vercel.json`. Manual redeploy of the same SHA must build (env rotations):
+  `ignoreCommand` in each `vercel.json` exits 1 when previous SHA == HEAD.
+  Proof: a board-mcp-only commit canceled factory/swarm deployments in ~1.4 s with
   "Ignored Build Step command returned exit code 0"; 18 of the last 97 board
   deployments were canceled skips. Vercel checks are the CI; no GitHub CI.
 
@@ -35,9 +36,10 @@ the grant/token/channel layer, not a second database:
   Descope remains the human path.
 - board-surreal preview: `FACTORY_*` and `BLOB_READ_WRITE_TOKEN` are
   production-only, so preview cannot wake the factory or write prod blobs.
-  Its `SURREAL_*` preview entries currently hold the same values as
-  production (DB-scoped user); a separate preview database needs Surreal
-  admin provisioning and is tracked as a blocker, not silently assumed.
+  Its `SURREAL_*` preview entries are separate entries from production;
+  sensitive values cannot be read back via the Vercel API (length 0), so
+  equality is unverified. A separate preview database needs Surreal admin
+  provisioning (DB-scoped user) and is tracked as a blocker.
 
 ## Port workflow token hygiene
 
