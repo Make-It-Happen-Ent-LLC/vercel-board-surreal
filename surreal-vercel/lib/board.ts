@@ -2,7 +2,7 @@ import { board } from "@vercel/board";
 import { surreal } from "@vercel/board/backend-surreal";
 import { vercelBlob } from "@vercel/board/backend-surreal/blob-vercel";
 import { vercelQueues } from "@vercel/board/backend-surreal/scheduler-vercel";
-import { linear, teams } from "@vercel/board/sync-linear";
+import { linear } from "@vercel/board/sync-linear";
 import { github, repos } from "@vercel/board/sync-github";
 import { channels, slack } from "@vercel/board/sync-slack";
 
@@ -24,7 +24,11 @@ export const backend = surreal({
 export const team = board({
   backend,
   sync: {
-    linear: linear("linear/board-surreal", teams({ STL: "skys-the-limit" })),
+    linear: linear("linear/board-surreal", async (sync) => {
+      if (sync.direction === "in") return void (await sync.import("skys-the-limit"));
+      if (sync.target !== null) return sync.deliver();
+      if (sync.message.channel === "skys-the-limit") await sync.start("STL");
+    }),
     // Factory GitHub sync lives in the board's own config (one board). Connector
     // github/board-factory must be attached to board-surreal with trigger
     // destination /api/board/webhooks/github. Onboarded repos only: the factory
