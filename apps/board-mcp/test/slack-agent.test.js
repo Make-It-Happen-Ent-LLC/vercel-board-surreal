@@ -23,3 +23,5 @@ test("mirror echo ignored, plain channel message without mention ignored", () =>
   assert.equal(parseSlackEvent({ event: { type: "app_mention", channel: "C0CTXG06RA7", bot_id: "BOPS", text: "On it — routed to the Board (message 1)", ts: "1700.003" } }).kind, "ignore");
   assert.equal(parseSlackEvent({ event: { type: "message", channel_type: "channel", channel: "C0CTXG06RA7", user: "U1", text: "hello all", ts: "1700.004" } }).kind, "ignore");
 });
+
+// dedupe v2 CI trigger
