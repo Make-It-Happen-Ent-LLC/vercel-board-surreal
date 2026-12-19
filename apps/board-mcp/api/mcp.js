@@ -13,7 +13,10 @@
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { SubscribeRequestSchema, UnsubscribeRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { authorized, boardFetch, profileFor } from "../lib/board.js";
+import { SubscriptionManager, resourcePath } from "../lib/events.js";
 import { UI_HTML } from "../lib/ui-html.js";
 
 const ok = (data) => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }] });
@@ -28,7 +31,7 @@ const claimFields = {
 function buildServer(headerProfile) {
   const server = new McpServer(
     { name: "board-mcp", version: "2.0.0" },
-    { capabilities: { tools: {}, resources: {}, prompts: {} } },
+    { capabilities: { tools: {}, resources: { subscribe: true, listChanged: false }, prompts: {} } },
   );
   const tool = (name, config, fn) => server.registerTool(name, config, async (args) => {
     try { return ok(await fn(args || {})); } catch (e) { return fail(e); }
@@ -273,6 +276,18 @@ function buildServer(headerProfile) {
   }, async (uri, { id }) => jsonResource(uri.href,
     await boardFetch(`/messages/${encodeURIComponent(id)}`, { profile: headerProfile })));
 
+  server.registerResource("board-channel-tasks", new ResourceTemplate("board://channel/{channel}/tasks", { list: undefined }), {
+    title: "Board channel tasks", description: "All tasks in one channel (subscribable: notifications/resources/updated on change)",
+    mimeType: "application/json",
+  }, async (uri, { channel }) => jsonResource(uri.href,
+    await boardFetch(`/tasks?channel=${encodeURIComponent(channel)}&state=all&limit=100`, { profile: headerProfile })));
+
+  server.registerResource("board-task", new ResourceTemplate("board://task/{id}", { list: undefined }), {
+    title: "Board task", description: "One task thread, every message (subscribable)",
+    mimeType: "application/json",
+  }, async (uri, { id }) => jsonResource(uri.href,
+    await boardFetch(`/messages/${encodeURIComponent(id)}`, { profile: headerProfile })));
+
   server.registerResource("board-app", "ui://board/app.html", {
     title: "Board interface",
     description: "MCP Apps UI for the self-hosted board (channels, threads, tasks)",
@@ -306,7 +321,29 @@ Channels are client/business workstreams; stay inside the channel you claimed fr
 `Read #${channel} on the board (board_read channel="${channel}", board_tasks_list channel="${channel}" state="all"). Summarize: what changed, tasks by state (ready/claimed/blocked/failed), anything blocked on a person, and the single next action. Cite message IDs.` } }],
   }));
 
+  // ---- resource subscriptions (bot MCP events) ----
+  const subscriptions = new SubscriptionManager({
+    fetchResource: (uri) => boardFetch(resourcePath(uri), { profile: headerProfile }),
+    notify: (uri) => server.server.sendResourceUpdated({ uri }),
+  });
+  server.server.setRequestHandler(SubscribeRequestSchema, async (req) =>
+    subscriptions.subscribe(req.params.uri));
+  server.server.setRequestHandler(UnsubscribeRequestSchema, async (req) =>
+    subscriptions.unsubscribe(req.params.uri));
+  server.subscriptions = subscriptions;
   return server;
+}
+
+// Stateful sessions for subscriptions: initialize creates a session whose
+// transport carries the standalone GET SSE stream that delivers
+// notifications/resources/updated. Sessions live in this instance's memory
+// and are bounded by the function ceiling; clients reconnect + re-subscribe.
+// Stateless callers (no session header, non-initialize) keep working via an
+// ephemeral transport, so existing tool-only clients do not break.
+const sessions = globalThis.__boardMcpSessions || (globalThis.__boardMcpSessions = new Map());
+
+async function handleWith(server, transport, req, res) {
+  await transport.handleRequest(req, res, req.body);
 }
 
 export default async function handler(req, res) {
@@ -322,27 +359,40 @@ export default async function handler(req, res) {
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32001, message: "unauthorized: Bearer BOARD_MCP_TOKEN required" }, id: null }));
     return;
   }
+  const sessionId = req.headers["mcp-session-id"];
+  const existing = sessionId ? sessions.get(sessionId) : null;
+  if (existing) {
+    await handleWith(existing.server, existing.transport, req, res);
+    return;
+  }
+  const isInitialize = req.method === "POST" && req.body?.method === "initialize";
+  if (sessionId && !isInitialize) {
+    // Unknown session (instance recycled): subscribe/stream callers must
+    // re-initialize; plain tool calls fall through statelessly below.
+    const method = req.body?.method || "";
+    if (req.method !== "POST" || method.startsWith("resources/subscribe") || method.startsWith("resources/unsubscribe")) {
+      res.statusCode = 404;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32001, message: "session not found: re-initialize and re-subscribe" }, id: req.body?.id ?? null }));
+      return;
+    }
+  }
   const server = buildServer(req.headers["x-board-profile"] || null);
   const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined, // stateless
-    enableJsonResponse: true,
+    sessionIdGenerator: isInitialize ? () => randomUUID() : undefined,
+    enableJsonResponse: !isInitialize,
+    onsessioninitialized: (id) => {
+      sessions.set(id, { server, transport });
+    },
   });
+  transport.onclose = () => {
+    if (transport.sessionId) sessions.delete(transport.sessionId);
+    server.subscriptions?.close();
+  };
   await server.connect(transport);
-  // Buffer the transport's response and send it once: letting it stream
-  // straight to res truncates larger JSON bodies on Vercel (function
-  // freezes before flush). Stateless JSON mode = one complete body.
-  const chunks = [];
-  const origWrite = res.write.bind(res);
-  const origEnd = res.end.bind(res);
-  res.write = (chunk, ...rest) => { if (chunk) chunks.push(Buffer.from(chunk)); return true; };
-  res.end = (chunk, ...rest) => { if (chunk) chunks.push(Buffer.from(chunk)); return res; };
-  try {
-    await transport.handleRequest(req, res, req.body);
-  } finally {
-    res.write = origWrite;
-    res.end = origEnd;
+  await handleWith(server, transport, req, res);
+  if (!isInitialize) {
+    server.subscriptions?.close();
+    await transport.close().catch(() => {});
   }
-  const body = Buffer.concat(chunks);
-  if (!res.headersSent) res.setHeader("content-length", String(body.length));
-  origEnd(body);
 }

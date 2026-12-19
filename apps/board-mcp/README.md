@@ -64,8 +64,10 @@ before completing.
 
 ## Resources & prompts
 
-- `board://channels`, `board://channel/{channel}`, `board://thread/{id}`
-  (application/json)
+- `board://channels`, `board://channel/{channel}`,
+  `board://channel/{channel}/tasks`, `board://thread/{id}`,
+  `board://task/{id}` (application/json). Channel names with `/` must be
+  URI-encoded in the resource URI.
 - `ui://board/app.html` (`text/html;profile=mcp-app`) — MCP Apps UI resource;
   `board_channels`/`board_read`/`board_tasks_list` carry
   `_meta.ui.resourceUri`. Note: `@modelcontextprotocol/sdk` 1.32.3 has no
@@ -131,3 +133,21 @@ mcp_servers:
 
 `python3 deploy.py` (Vercel connector; env set only at project creation).
 Keep `package.json`/`package-lock.json`; `node_modules` is not deployed.
+
+## Bot MCP events (resource subscriptions)
+
+`resources.subscribe: true`. A bot connects with the official SDK
+(Streamable HTTP), calls `resources/subscribe` for e.g.
+`board://channel/dj-ys/tasks`, and receives
+`notifications/resources/updated` when that channel's tasks change, then
+re-reads the resource. Same for `board://channels`,
+`board://channel/{channel}`, `board://thread/{id}`, `board://task/{id}`.
+
+Mechanics: initialize creates a stateful session; the standalone GET SSE
+stream carries notifications. The board has no push channel into this
+deployment, so the session polls the subscribed resource (2s) and
+notifies on content change. Sessions are bounded by the 60s function
+ceiling — on stream close / 404 session-not-found, reconnect,
+re-initialize, and re-subscribe. Tool-only stateless callers (no session
+header) keep working unchanged. For durable wakeups while offline, use a
+Board watcher/webhook; subscriptions only deliver while connected.
