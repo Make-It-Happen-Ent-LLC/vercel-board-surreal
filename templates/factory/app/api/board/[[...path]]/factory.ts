@@ -6,9 +6,11 @@ import { repoChannels, serviceChannels, slackChannels } from "./channels.ts";
 
 // ONE board: board-surreal (SurrealDB), reached at BOARD_URL. This deployment
 // hosts no board of its own and runs no sync: per @vercel/board, sync runs in
-// the board's own config (surreal-vercel/lib/board.ts), and watchers tail the
-// board at BOARD_URL. Set BOARD_URL=https://board-surreal.vercel.app/api/board
-// on this project (production + preview) once this lands.
+// the board's own config (surreal-vercel/lib/board.ts). With BOARD_URL set,
+// these watchers are in-process tails that nothing wakes on a Vercel
+// deployment, so the board host forwards factory-channel events to this
+// deployment's /api/wake route, which runs the same wakeAgent. The watch
+// config below is what runs off Vercel (dev) and names what the host tails.
 export { repoChannels, serviceChannels, slackChannels };
 
 /** This factory's Vercel Connect connectors, named for its Vercel project. */
