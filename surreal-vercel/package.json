@@ -14,27 +14,27 @@
   },
   "dependencies": {
     "@chat-adapter/linear": "^4.45.0",
-    "@chat-adapter/slack": "^4.45.0",
+    "@chat-adapter/slack": "^4.49.0",
     "@descope/node-sdk": "^3.1.0",
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/ext-apps": "^2.1.0",
     "@modelcontextprotocol/server": "^2.5.0",
     "@surrealdb/node": "3.2.0",
     "@vercel/blob": "^2.9.0",
     "@vercel/board": "file:./vendor/vercel-board-surreal-0.57.0-b.tgz",
-    "@vercel/connect": "^2.9.4",
-    "@vercel/queue": "^0.11.0",
+    "@vercel/connect": "^3.0.1",
+    "@vercel/queue": "^0.12.0",
     "chat": "^4.45.0",
     "mcp-handler": "^2.5.0",
-    "next": "^16.4.6",
+    "next": "^16.5.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "surrealdb": "2.2.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.9.0"
+    "typescript": "^7.0.2"
   }
 }
