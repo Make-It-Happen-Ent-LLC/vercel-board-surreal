@@ -40,9 +40,9 @@ export const DEFAULTS: Config = {
   repo: "",
   goal: "",
   scenario: "pipeline",
-  model: "anthropic/claude-sonnet-5.5",
+  model: process.env.AI_GATEWAY_MODEL ?? "recursive/flint-v1.1",
   agents: 4,
-  budgetUsd: 10,
+  budgetUsd: 0,
   minutes: 30,
 };
 
