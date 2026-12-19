@@ -1,6 +1,9 @@
 packages:
   - packages/*
   - apps/*
+  # board-mcp is a standalone Vercel app with its own package-lock.json (like surreal-vercel),
+  # not a workspace package; including it breaks pnpm --frozen-lockfile in CI.
+  - "!apps/board-mcp"
 # esbuild (via vitest) only checks its platform binary at install; the tests run without it.
 allowBuilds:
   esbuild: false

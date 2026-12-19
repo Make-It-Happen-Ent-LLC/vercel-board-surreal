@@ -326,7 +326,7 @@ function Composer({ placeholder, action, send, hint }: { placeholder: string; ac
   );
 }
 
-/** A pull request's link as people say it: `acme/web#12`. */
+/** A pull request's link as people say it: `owner/repo#12`. */
 const prName = (url: string) => url.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+).*$/, "$1#$2");
 
 /** The pull requests a task opened on the run's repo: its `pr` label, or links in its result. A link anywhere else isn't one. */

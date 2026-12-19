@@ -1,0 +1,18 @@
+{
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@vercel/oidc": "3.8.10",
+    "zod": "^4.6.5"
+  },
+  "description": "MCP server wrapping the self-hosted Vercel Board at /api/board (board-surreal, SurrealDB backend). Tools: board_whoami, board_channels, board_read, board_post.",
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "board-mcp",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test test/events.test.js"
+  }
+}
