@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 
 export const SUBSCRIBABLE = [
+  /^board:\/\/activity$/,
   /^board:\/\/channels$/,
   /^board:\/\/channel\/[^/]+$/,
   /^board:\/\/channel\/[^/]+\/tasks$/,
