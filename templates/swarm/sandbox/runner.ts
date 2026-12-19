@@ -602,17 +602,18 @@ while (Date.now() < config.deadline) {
     renewingNow = true;
     void (async () => {
       try {
-        await withClaim(() => vb("tasks", "renew", task.id, "--lease", LEASE));
-        renewedAt = Date.now();
-      } catch (error) {
-        if (claimOver(error)) lost.abort("the claim on this task was lost");
-        else if (Date.now() - renewedAt > 180_000) lost.abort("the claim on this task was lost");
-        else log({ type: "error", message: `lease renewal failed, retrying: ${message(error)}` });
-      }
-      await label().catch(() => {});
-      const now = await goOn(spend.cost - before);
-      if (now === "stopped") lost.abort("the run was stopped");
-      else if (now === "spent") lost.abort("the run's budget is spent");
+        try {
+          await withClaim(() => vb("tasks", "renew", task.id, "--lease", LEASE));
+          renewedAt = Date.now();
+        } catch (error) {
+          if (claimOver(error)) lost.abort("the claim on this task was lost");
+          else if (Date.now() - renewedAt > 180_000) lost.abort("the claim on this task was lost");
+          else log({ type: "error", message: `lease renewal failed, retrying: ${message(error)}` });
+        }
+        await label().catch(() => {});
+        const now = await goOn(spend.cost - before);
+        if (now === "stopped") lost.abort("the run was stopped");
+        else if (now === "spent") lost.abort("the run's budget is spent");
       } finally {
         renewingNow = false;
       }
