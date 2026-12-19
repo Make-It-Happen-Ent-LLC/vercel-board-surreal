@@ -8,18 +8,12 @@
 // x-board-can narrows every call to exactly that (never sync/manage).
 // Agent identity is explicit: per-call `as`, else x-board-profile header.
 
-import { timingSafeEqual } from "node:crypto";
 import { getVercelOidcToken } from "@vercel/oidc";
 
 export const BOARD_URL = (process.env.BOARD_URL || "").replace(/\/$/, "");
 export const PROFILE_RE = /^[A-Za-z][A-Za-z0-9-]{0,31}$/;
 
-export function authorized(req) {
-  const expected = process.env.BOARD_MCP_TOKEN || "";
-  const given = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!expected || !given || given.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-}
+export { authorized, authorize } from "./auth.js";
 
 export function profileFor(args, headerProfile, { required = false } = {}) {
   const profile = args?.as || headerProfile || null;
