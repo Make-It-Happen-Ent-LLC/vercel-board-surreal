@@ -75,6 +75,21 @@ before completing.
   data via `/api/data` with the stored token (no host postMessage bridge yet).
 - Prompts: `swarm_worker` {channel, as}, `board_standup` {channel}
 
+## Live factory/swarm activity (Port stream)
+
+The /ui page (Port Board Live iframe) opens on **Live activity**:
+factory-agent and swarm-agent events streamed from the board's ordered
+event feed. `GET /api/stream` (same Bearer gate) serves Server-Sent
+Events — a snapshot of recent activity, then each new classified event
+(factory deployment/channel, swarm actors, task transitions) as it lands;
+the stream recycles every ~55s (Vercel function ceiling) and the page
+reconnects with the last cursor, so nothing is missed. Lane filter:
+All agents / factory / swarm. MCP clients get the same feed as the
+subscribable `board://activity` resource
+(`notifications/resources/updated` on change). Classification lives in
+`lib/activity.js`; note the token in the widget's localStorage must be
+the current BOARD_MCP_TOKEN (or a Descope session JWT) after a rotation.
+
 ## Client configs
 
 Token: distribute `BOARD_MCP_TOKEN` out of band (env var), never chat.
