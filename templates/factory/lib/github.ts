@@ -20,6 +20,13 @@ export function threadRepos(root: { origin?: { thread?: string | null } | null }
 }
 
 /**
+ * What the agent's GitHub token may do: push branches and commits, open and comment on pull
+ * requests and issues. Asked for explicitly, so a connector whose app can't write fails at
+ * minting with a clear log instead of handing the sandbox a token that 401s/403s on write.
+ */
+export const AGENT_GITHUB_PERMISSIONS = ["contents:write", "pull_requests:write", "issues:write"];
+
+/**
  * What Connect needs to mint a GitHub token for `repos` alone, and with `permissions` (like
  * `contents:write`), only those. A token covers one org: the first repo's.
  */
