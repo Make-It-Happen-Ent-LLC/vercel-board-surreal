@@ -19,5 +19,6 @@
       "preview/**": true,
       "**": false
     }
-  }
+  },
+  "ignoreCommand": "[ \"${VERCEL_GIT_PREVIOUS_SHA:-}\" = \"$(git rev-parse HEAD)\" ] && exit 1; base=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; git cat-file -e \"$base^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$base\" HEAD -- . \":(top)package.json\" \":(top)pnpm-lock.yaml\" \":(top)package-lock.json\" \":(top)pnpm-workspace.yaml\" \":(top)turbo.json\""
 }
