@@ -24,5 +24,7 @@ export const factory = board({
   basePath: "/api/board",
   watch: {
     [WATCHER]: { tail: hears, run: (context) => wakeAgent(context) },
+    // DJ YS client channel: agent-ready tasks and talk there wake the factory too.
+    djys: { tail: "dj-ys", run: (context) => wakeAgent(context) },
   },
 });

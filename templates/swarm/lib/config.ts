@@ -40,7 +40,7 @@ export const DEFAULTS: Config = {
   repo: "",
   goal: "",
   scenario: "pipeline",
-  model: process.env.AI_GATEWAY_MODEL ?? "recursive/flint-v1.1",
+  model: "recursive/flint-v1.1",
   agents: 4,
   budgetUsd: 0,
   minutes: 30,
@@ -81,6 +81,9 @@ export function githubRepo(repo: string): string | null {
   return match ? match[1]! : null;
 }
 
+/** Free models only: the one model a run may use, $0 in AI Gateway. */
+export const FREE_MODELS = ["recursive/flint-v1.1"] as const;
+
 /** A model's AI Gateway ID: `creator/model`. */
 const MODEL = /^[\w.-]+\/[\w.:-]+$/;
 
@@ -99,12 +102,15 @@ export function parseConfig(input: unknown): { config: Config } | { problem: str
     scenario: SCENARIOS.includes(raw.scenario as Scenario) ? (raw.scenario as Scenario) : DEFAULTS.scenario,
     model: text(raw.model, 100),
     agents: whole(raw.agents, DEFAULTS.agents, 1, MAX_AGENTS),
-    budgetUsd: whole(raw.budgetUsd, null, 1, 10_000, true),
+    budgetUsd: whole(raw.budgetUsd, 0, 0, 0, true) ?? 0,
     minutes: whole(raw.minutes, null, 5, MAX_MINUTES, true),
   };
   if (!config.repo) return { problem: "Pick the repo the swarm works on." };
   if (config.goal.length < 15) return { problem: "Say what the swarm should do: its agents read nothing else about it." };
   if (!MODEL.test(config.model)) return { problem: "Pick the model the agents run." };
+  if (!(FREE_MODELS as readonly string[]).includes(config.model))
+    return { problem: `Free models only: ${FREE_MODELS.join(", ")}. Paid models are rejected.` };
+  if (config.budgetUsd !== 0) return { problem: "Free models only: the budget must be $0." };
   if (config.budgetUsd === null && config.minutes === null) return { problem: "Give the run a budget, a time limit, or both, so it stops on its own." };
   if (!config.title) config.title = config.goal.split("\n", 1)[0]!.slice(0, 80);
   return { config };
