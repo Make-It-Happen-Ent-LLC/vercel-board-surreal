@@ -21,7 +21,7 @@ PR here is someone else's.
    {
      "event": "COMMENT",
      "body": "The verdict, in a line or two.",
-     "comments": [{ "path": "src/file.ts", "line": 42, "body": "What's wrong here and why." }]
+     "comments": [{ "path": "src/file.ts", "position": 42, "body": "What's wrong here and why." }]
    }
    ```
 
