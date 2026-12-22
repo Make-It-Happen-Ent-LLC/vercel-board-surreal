@@ -3,7 +3,7 @@
     "@descope/node-sdk": "3.1.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@vercel/oidc": "3.8.10",
-    "zod": "^4.6.5",
+    "zod": "^4.6.6",
     "@vercel/connect": "^2.10.0"
   },
   "description": "MCP server wrapping the self-hosted Vercel Board at /api/board (board-surreal, SurrealDB backend). Tools: board_whoami, board_channels, board_read, board_post.",
