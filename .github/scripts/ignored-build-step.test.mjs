@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 const configs = ["apps/board-mcp/vercel.json", "templates/swarm/vercel.json"];
 
@@ -25,9 +26,9 @@ for (const config of configs) {
         git("commit", "-m", "fixture change");
         return git("rev-parse", "HEAD");
       };
-      const status = (previous) => {
+      const status = (previous, cwd = project) => {
         const result = spawnSync("sh", ["-c", command], {
-          cwd: project, encoding: "utf8",
+          cwd, encoding: "utf8",
           env: { ...process.env, VERCEL_GIT_PREVIOUS_SHA: previous },
         });
         assert.equal(result.error, undefined);
@@ -41,8 +42,16 @@ for (const config of configs) {
       assert.equal(status("f".repeat(40)), 1, "missing shallow-history commit must build, not error");
       const lock = commit("pnpm-lock.yaml", "lockfileVersion: 9");
       assert.equal(status(docs), 1, "shared lockfile changes must build");
+      const manifest = commit("package.json", "{}");
+      assert.equal(status(lock), 1, "shared package manifest changes must build");
+      const workspace = commit("pnpm-workspace.yaml", "packages: []");
+      assert.equal(status(manifest), 1, "workspace changes must build");
       commit("project/index.js", "export const example = true;");
-      assert.equal(status(lock), 1, "project changes must build");
+      assert.equal(status(workspace), 1, "project changes must build");
+      const shallow = join(repo, "shallow-clone");
+      execFileSync("git", ["clone", "--depth", "1", pathToFileURL(repo).href, shallow], { stdio: "pipe" });
+      assert.notEqual(spawnSync("git", ["cat-file", "-e", `${base}^{commit}`], { cwd: shallow }).status, 0);
+      assert.equal(status(base, join(shallow, "project")), 1, "actual shallow clone must not fail");
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
