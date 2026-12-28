@@ -2,8 +2,8 @@ name: agent-development
 # Port-first, PR-first proof harness.
 # Port (or board) dispatches this workflow; it provisions a sandbox for the
 # chosen GitHub Environment, hands the task to an agent, and the agent opens
-# a PR. Merge happens only via required checks + distinct agent approval +
-# auto-merge (see agent-review.yml). No human in the loop, no direct main.
+# a draft PR. A separate governed reviewer evaluates the exact head and tests.
+# This workflow does not approve, arm auto-merge, or merge any PR.
 on:
   workflow_dispatch:
     inputs:
@@ -106,7 +106,7 @@ jobs:
         with:
           repository: ${{ inputs.repo }}
           token: ${{ env.GH_TOKEN }}
-      - name: Agent hand-off (branch, proof record, PR, auto-merge)
+      - name: Agent hand-off (branch, proof record, draft PR)
         if: ${{ !inputs.dry_run }}
         run: bash .github/scripts/agent-task.sh
       - name: Dry-run summary
