@@ -24,7 +24,7 @@ globalThis.fetch = (async () => new Response(JSON.stringify({ data: [] }))) as t
 
 const fresh = (): Board => makeBoard({ backend: local({ memory: true }) });
 const config = (over: Partial<Config> = {}): Config => {
-  const parsed = parseConfig({ ...DEFAULTS, repo: "acme/web", goal: "Add input validation to every API route.", ...over });
+  const parsed = parseConfig({ ...DEFAULTS, repo: "example/web", goal: "Add input validation to every API route.", ...over });
   if ("problem" in parsed) throw new Error(parsed.problem);
   return parsed.config;
 };
@@ -33,12 +33,12 @@ const zero = (): Record<State, number> => ({ waiting: 0, ready: 0, claimed: 0, b
 // ─── the form ───────────────────────────────────────────────────────────────
 
 test("a config holds every number to its range, and takes a GitHub URL for its repo", () => {
-  const parsed = parseConfig({ repo: "https://github.com/acme/web.git", goal: "Find the security bugs in the API.", model: "anthropic/claude-haiku-5.5", agents: 100_000, budgetUsd: "0", minutes: "100000" });
+  const parsed = parseConfig({ repo: "https://github.com/example/web.git", goal: "Find the security bugs in the API.", model: "recursive/flint-v1.1", agents: 100_000, budgetUsd: "0", minutes: "100000" });
   assert.ok("config" in parsed);
-  assert.equal(parsed.config.repo, "acme/web");
+  assert.equal(parsed.config.repo, "example/web");
   assert.equal(parsed.config.agents, MAX_AGENTS);
-  assert.equal(parsed.config.budgetUsd, 1);
-  assert.equal(parsed.config.minutes, 240);
+  assert.equal(parsed.config.budgetUsd, 0);
+  assert.equal(parsed.config.minutes, 10);
   assert.equal(parsed.config.scenario, "pipeline");
   assert.equal(parsed.config.title, "Find the security bugs in the API.");
 });
@@ -69,11 +69,11 @@ test("agents start a batch at a time, and no new batch starts once the time is u
 });
 
 test("a config needs a repo, a goal, a model, and a budget or a time limit", () => {
-  const base = { repo: "acme/web", goal: "Find the security bugs in the API.", model: "openai/gpt-6", budgetUsd: 5 };
+  const base = { repo: "example/web", goal: "Find the security bugs in the API.", model: "recursive/flint-v1.1", budgetUsd: 0, minutes: 20 };
   assert.match((parseConfig({ ...base, repo: "not a repo" }) as { problem: string }).problem, /repo/);
   assert.match((parseConfig({ ...base, goal: "fix" }) as { problem: string }).problem, /what the swarm should do/);
   assert.match((parseConfig({ ...base, model: "gpt" }) as { problem: string }).problem, /model/);
-  assert.match((parseConfig({ ...base, budgetUsd: "", minutes: "" }) as { problem: string }).problem, /budget, a time limit/);
+  assert.match((parseConfig({ ...base, model: "openai/gpt-6" }) as { problem: string }).problem, /Free models only/);
   assert.ok("config" in parseConfig({ ...base, budgetUsd: "", minutes: 20 }));
 });
 
@@ -81,6 +81,8 @@ test("a budget needs a model with a price, and a run thread reads back the confi
   const priceless = config({ model: "acme/unlisted" });
   assert.match(priced(priceless, [])!, /no price/);
   assert.equal(priced({ ...priceless, budgetUsd: null }, []), null);
+  // A $0 budget is the free-model lock: no listed price needed, and $0 spent does not stop a run.
+  assert.equal(priced({ ...priceless, budgetUsd: 0 }, []), null);
   assert.equal(priced(priceless, [{ id: "acme/unlisted", name: "x", context: 1, price: { input: 1, output: 1, cacheRead: 1 } }]), null);
   assert.deepEqual(readConfig(runText(priceless, "r1a2b3c")), priceless);
 });
@@ -127,7 +129,7 @@ test("a pipeline queues one plan, and a plan becomes work tasks each with a revi
   const [plan, ...rest] = seed(config({ agents: 3 }), ["a.ts"]);
   assert.equal(rest.length, 0);
   assert.equal(plan!.labels?.[LABEL.role], "plan");
-  assert.match(plan!.text, /at most 6 tasks/);
+  assert.match(plan!.text, /at most 3 tasks/);
   const tasks = expand([
     { title: "Validate /users", brief: "zod on the body" },
     { title: "Validate /orders", brief: "zod on the query" },
@@ -160,6 +162,10 @@ test("a run ends at its budget, at its time limit, or once nothing is ready or h
   assert.equal(ending({ run, counts: { ...zero(), completed: 1 }, cost: 0, tasks: [task({ role: "plan" })] }, 1_000), null);
   assert.equal(ending({ run, counts: zero(), cost: 0, tasks: [] }, 1_000), null);
   assert.equal(ending({ run: { ...run, config: { ...run.config, budgetUsd: null } }, counts: working, cost: 99, tasks: [task()] }, 1_000), null);
+  // A $0 free run at $0 spent keeps going; any positive spend stops it.
+  const free = { config: config({ budgetUsd: 0 }), prepared };
+  assert.equal(ending({ run: free, counts: working, cost: 0, tasks: [task()] }, 1_000), null);
+  assert.equal(ending({ run: free, counts: working, cost: 0.01, tasks: [task()] }, 1_000)?.phase, "stopped");
 });
 
 // ─── reconcile ──────────────────────────────────────────────────────────────
@@ -203,7 +209,7 @@ test("a pipeline launches with its plan and one agent, and adds the plan's tasks
   // One ready task, one agent: the others aren't needed yet.
   assert.deepEqual(notes.started.map((runner) => runner.worker), ["agent-1"]);
   assert.equal(notes.started[0]!.channel, runChannel(started.slug));
-  assert.equal(notes.started[0]!.github, "acme/web");
+  assert.equal(notes.started[0]!.github, "example/web");
   assert.deepEqual(notes.write, [true]);
 
   // The planner finishes, as the runner would.
@@ -231,8 +237,9 @@ test("a pipeline launches with its plan and one agent, and adds the plan's tasks
   );
   assert.equal(now.run.total, 5);
   assert.equal(now.run.settled, 1);
-  // Two ready, so two agents of three.
-  assert.deepEqual(notes.started.slice(1).map((runner) => runner.worker), ["agent-1", "agent-2"]);
+  // Concurrency is 1: one sequential agent for the ready work, not two at once. It may start
+  // because the planner settled a task since the last start (no-respawn gate).
+  assert.deepEqual(notes.started.slice(1).map((runner) => runner.worker), ["agent-1"]);
 
   // A second reconcile adds nothing twice.
   await reconcile(started.slug, board, boxes, { force: true });
@@ -249,7 +256,7 @@ test("a review run queues its areas, pushes nothing, and stops once its budget i
     now.tasks.map((task) => task.role),
     ["find", "verify", "find", "verify", "report"],
   );
-  assert.deepEqual(notes.write, [false, false]);
+  assert.deepEqual(notes.write, [false]);
 
   // An agent labels what its task has spent, mid-task, as the runner does at each renewal.
   await board.as("agent-1").label(now.tasks[0]!.id, { set: { [LABEL.cost]: "3.2" } });
@@ -277,13 +284,13 @@ test("a launch that can't clone fails the run, says why, and tears down", async 
   const board = fresh();
   const { boxes, notes } = fakeBoxes();
   boxes.prepare = async () => {
-    throw new Error("cloning acme/web failed (exit 128):\nnot found");
+    throw new Error("cloning example/web failed (exit 128):\nnot found");
   };
   const started = await begin(config(), board);
   await launch(started, board, boxes);
   const failed = (await readRun(started.slug, board))!;
   assert.equal(failed.phase, "failed");
-  assert.equal(failed.note, "cloning acme/web failed (exit 128):");
+  assert.equal(failed.note, "cloning example/web failed (exit 128):");
   assert.equal(notes.torn, 1);
 });
 
@@ -291,15 +298,15 @@ test("a launch that can't clone fails the run, says why, and tears down", async 
 
 test("an agent works its own run's channel only, and GitHub's token goes on its repo's paths alone", () => {
   assert.equal(agentCan("r123"), "swarm/r123=read,post,react,label");
-  const allow = github("acme/web.js", "tkn");
+  const allow = github("example/web.js", "tkn");
   const rule = (allow["api.github.com"] as { match: { path: { regex: string } } }[])[0]!;
   const regex = new RegExp(rule.match.path.regex);
-  assert.ok(regex.test("/repos/acme/web.js/pulls"));
-  assert.ok(!regex.test("/repos/acme/webXjs/pulls"));
-  assert.ok(!regex.test("/repos/acme/other/pulls"));
+  assert.ok(regex.test("/repos/example/web.js/pulls"));
+  assert.ok(!regex.test("/repos/example/webXjs/pulls"));
+  assert.ok(!regex.test("/repos/example/other/pulls"));
   const git = new RegExp((allow["github.com"] as { match: { path: { regex: string } } }[])[0]!.match.path.regex);
-  assert.ok(git.test("/acme/web.js.git/info/refs"));
-  assert.ok(!git.test("/acme/other.git/info/refs"));
+  assert.ok(git.test("/example/web.js.git/info/refs"));
+  assert.ok(!git.test("/example/other.git/info/refs"));
 });
 
 test("the sandbox installs what package.json pins", () => {
@@ -318,7 +325,7 @@ function deps(over: Partial<Deps> = {}): Deps {
     connector: "github/swarm",
     host: "swarm.vercel.app",
     fetch: (async (url: string) => {
-      if (String(url).includes("/installation/repositories")) return Response.json({ total_count: 2, repositories: [{ full_name: "acme/web" }, { full_name: "acme/api" }] });
+      if (String(url).includes("/installation/repositories")) return Response.json({ total_count: 2, repositories: [{ full_name: "example/web" }, { full_name: "example/api" }] });
       if (String(url).includes("/graphql")) return Response.json({ data: { viewer: { login: "acme-swarm[bot]" } } });
       return new Response("", { status: 401 });
     }) as typeof fetch,
@@ -335,7 +342,7 @@ test("set up, the launcher offers the app's repos and knows where to add more", 
   assert.equal(result.open, false);
   if (result.open) return;
   assert.ok(result.steps.every((step) => step.tasks.every((task) => task.done)));
-  assert.deepEqual(result.found.repos, ["acme/api", "acme/web"]);
+  assert.deepEqual(result.found.repos, ["example/api", "example/web"]);
   assert.equal(result.found.install, "https://github.com/apps/acme-swarm/installations/new");
 });
 
@@ -416,7 +423,7 @@ test("what someone asks a running run for becomes its tasks, and an agent starts
     ["work", "ready", "Add a CHANGELOG entry for each change"],
     ["review", "waiting", "Review: Add a CHANGELOG entry for each change"],
   ]);
-  assert.ok(notes.started.length > before, "an agent starts for the new task at once");
+  assert.equal(notes.started.length, before, "concurrency 1: no second agent while one is up; the task queues for it");
   assert.ok((await board.thread(now.run.id)).replies.some((reply) => reply.text.includes("added from the page")));
 
   await stop(started.slug, board, boxes);
@@ -525,4 +532,15 @@ test("the live page names a task's holder by the agent's own profile", async () 
   const live = await liveSnapshot(board, "swarm/");
   assert.equal(live.tasks.find((entry) => entry.id === task.id)!.holder, "agent-42");
   await claim.release();
+});
+
+test("an agent that vanishes with nothing settled is not respawned (lease-expiry cap)", async () => {
+  const board = fresh();
+  const { boxes, notes, up } = fakeBoxes();
+  const started = await begin(config({ agents: 3 }), board);
+  await launch(started, board, boxes);
+  assert.equal(notes.started.length, 1);
+  up.clear();
+  await reconcile(started.slug, board, boxes, { force: true });
+  assert.equal(notes.started.length, 1, "no replacement sandbox is forked");
 });

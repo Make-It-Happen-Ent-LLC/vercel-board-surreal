@@ -34,7 +34,10 @@ export function projectName(env: Env = process.env): string {
  */
 export function channel(name?: string, env: Env = process.env): string {
   const home = `project-${projectName(env).toLowerCase().replace(/[^a-z0-9_-]/g, "-")}`.slice(0, 48);
-  return name ? `${home}/${name}` : home;
+  // Preview deployments write under preview/ so they can never claim, label,
+  // or wake production factory work; their grant is scoped to match.
+  const scoped = env.VERCEL_ENV === "preview" ? `preview/${home}` : home;
+  return name ? `${scoped}/${name}` : scoped;
 }
 
 /**

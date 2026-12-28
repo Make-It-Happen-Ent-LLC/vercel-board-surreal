@@ -1,0 +1,25 @@
+name: agent-review-handoff
+# This job records a handoff, not an approval. A separately authorized reviewer
+# must inspect the exact head, validate checks and submit a real GitHub review.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  handoff:
+    if: startsWith(github.head_ref, 'agent/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record exact revision awaiting independent review
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo "PR #$PR, head $REVIEW_HEAD"
+            echo "Independent review and passing required checks are still required."
+            echo "This workflow does not approve or enable auto-merge."
+          } >> "$GITHUB_STEP_SUMMARY"

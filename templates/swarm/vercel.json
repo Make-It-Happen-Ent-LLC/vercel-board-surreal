@@ -1,4 +1,31 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/tick", "schedule": "*/5 * * * *" }]
+  "crons": [
+    {
+      "path": "/api/tick",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "agent/**": true,
+      "feature/**": true,
+      "fix/**": true,
+      "chore/**": true,
+      "dependabot/**": true,
+      "board-factory/**": true,
+      "swarm/**": true,
+      "factory/**": true,
+      "review/**": true,
+      "release/**": true,
+      "hotfix/**": true,
+      "develop": true,
+      "dev": true,
+      "staging": true,
+      "preview/**": true,
+      "**": false
+    }
+  },
+  "ignoreCommand": "head=$(git rev-parse HEAD) || exit 1; previous=${VERCEL_GIT_PREVIOUS_SHA:-}; test -n \"$previous\" && test \"$previous\" != \"$head\" || exit 1; git cat-file -e \"${previous}^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$previous\" \"$head\" -- . ':(top)package.json' ':(top)pnpm-lock.yaml' ':(top)pnpm-workspace.yaml' && exit 0; exit 1"
 }

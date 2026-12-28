@@ -148,16 +148,14 @@ test("on Vercel, a wake-up carries the deployment's OIDC token twice: for eve, a
   assert.equal(sent.length, 2);
 });
 
-test("a session that ended since it was found is replaced, and the wake-up delivered to the new one", async () => {
+test("a session that ended since it was found is not respawned: the wake-up fails", async () => {
   const { requests, fake } = eve([
     [200, { ok: true, sessionId: "wrun_old" }],
     [409, { ok: false, code: "session_not_active", error: "The session is no longer active." }],
-    [200, { ok: true, sessionId: "wrun_new" }],
-    [202, { ok: true, sessionId: "wrun_new" }],
   ]);
-  await send(WAKE, fake);
-  assert.deepEqual(requests.map((request) => request.path), ["/eve/v1/session", "/eve/v1/session/wrun_old", "/eve/v1/session", "/eve/v1/session/wrun_new"]);
-  assert.deepEqual(requests[3]!.body, DELIVERY);
+  await assert.rejects(send(WAKE, fake, async () => null, [0, 0]), /session_not_active/);
+  // Exactly one session opened, one delivery attempted: no replacement session (and sandbox).
+  assert.deepEqual(requests.map((request) => request.path), ["/eve/v1/session", "/eve/v1/session/wrun_old"]);
 });
 
 test("a session that just started takes its first message a moment later: the wake-up waits, and starts nothing over", async () => {
@@ -185,4 +183,16 @@ test("a channel that refuses fails the delivery, with what it answered, and deli
     [500, { ok: false, error: "boom" }],
   ]);
   await assert.rejects(send(WAKE, failing.fake), /eve answered 500 to a wake-up: boom/);
+});
+
+test("wake-up deliveries run one at a time, however many arrive at once", async () => {
+  const board = { reply: async () => {} } as never;
+  let active = 0, peak = 0;
+  const deliver = async () => {
+    active++; peak = Math.max(peak, active);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    active--;
+  };
+  await Promise.all([1, 2, 3].map((n) => sendToAgent(board, { thread: String(n), key: `c-${n}`, text: "hi" }, deliver, 0)));
+  assert.equal(peak, 1);
 });

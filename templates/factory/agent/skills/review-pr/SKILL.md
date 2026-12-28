@@ -21,11 +21,13 @@ PR here is someone else's.
    {
      "event": "COMMENT",
      "body": "The verdict, in a line or two.",
-     "comments": [{ "path": "src/file.ts", "line": 42, "body": "What's wrong here and why." }]
+     "comments": [{ "path": "src/file.ts", "position": 1, "body": "What's wrong here and why." }]
    }
    ```
 
-   `event` is `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`. Comments go on lines the diff touches.
+   `event` is `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`. For inline comments, `position` is the diff-relative offset, not the file's line number.
+   Count from the first hunk header in that file, beginning at 1 on the following line;
+   continue counting through subsequent hunks. Use a position that exists in the current PR diff.
    Say what's wrong and why, and what would fix it; leave out what's fine.
 
 The review reaches the board thread on its own, so don't restate it there. When new commits land

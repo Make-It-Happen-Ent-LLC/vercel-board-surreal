@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { githubScope, threadRepos } from "../lib/github.ts";
+import { AGENT_GITHUB_PERMISSIONS, githubScope, threadRepos } from "../lib/github.ts";
 
 // What a thread's GitHub token covers: what agent/lib/credentials.ts asks Vercel Connect for each turn.
 
@@ -37,4 +37,11 @@ test("Connect is asked for one org's repos, by name: the first repo's org", () =
 
 test("no repos, no token", () => {
   assert.equal(githubScope([]), null);
+});
+
+test("the agent's token is asked for write permissions explicitly, not read by default", () => {
+  assert.deepEqual(AGENT_GITHUB_PERMISSIONS, ["contents:write", "pull_requests:write", "issues:write"]);
+  assert.deepEqual(githubScope(["acme/factory"], AGENT_GITHUB_PERMISSIONS), [
+    { type: "github_app_installation", org: "acme", repositories: ["factory"], permissions: AGENT_GITHUB_PERMISSIONS },
+  ]);
 });

@@ -24,26 +24,42 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
   let text: string;
   if (event.type === "message.posted") {
     // Its own messages don't wake it, except the reminders it schedules for itself.
-    if (byAgent(message.by, await own(board)) && message.schedule === undefined) return;
+    if (byAgent(message.by, await own(board)) && message.schedule === undefined) {
+      console.log(`[factory] wake suppressed own message=${message.id}`);
+      return;
+    }
     text = message.re ? `New message #${message.id} in board thread #${thread}.` : `New board thread #${thread}.`;
   } else if (event.type === "reaction.added") {
     const me = await own(board);
     if (!byAgent(message.by, me) || byAgent(event.payload.by, me)) return;
     text = `${event.actor?.name ?? "Someone"} reacted :${event.payload.emoji}: to your message #${message.id} in board thread #${thread}.`;
   } else return;
+  console.log(`[factory] wake delivering thread=${thread} cursor=${event.cursor}`);
   await sendToAgent(board, { thread, key: event.cursor, text }, deliver);
+  console.log(`[factory] wake delivered thread=${thread}`);
 }
 
 /**
  * Delivers a message to the agent, trying 3 times, and says so in the thread if it never gets there.
  * Throwing instead would lose it quietly: the board retries a watcher a few times, then drops the event.
  */
-export async function sendToAgent(board: Pick<WatcherContext["board"], "reply">, message: AgentMessage, deliver: Deliver = send, retryMs = 5_000) {
+// One wake-up delivery at a time, process-wide: a burst of board events must not open a burst of
+// eve sessions (each with its own sandbox) at once. Deliveries queue in arrival order.
+let delivering: Promise<unknown> = Promise.resolve();
+export function sendToAgent(board: Pick<WatcherContext["board"], "reply">, message: AgentMessage, deliver: Deliver = send, retryMs = 5_000): Promise<void> {
+  const run = delivering.then(() => deliverOnce(board, message, deliver, retryMs));
+  delivering = run.catch(() => {});
+  return run;
+}
+
+async function deliverOnce(board: Pick<WatcherContext["board"], "reply">, message: AgentMessage, deliver: Deliver, retryMs: number) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await deliver(message);
     } catch (error) {
-      if (attempt < 3) {
+      // An ended session is never respawned by this retry loop: each respawn is a fresh session
+      // with a fresh sandbox. It is said in the thread instead; a new reply starts a new session.
+      if (attempt < 3 && !String(error).includes("session_not_active")) {
         await new Promise((resolve) => setTimeout(resolve, retryMs * attempt));
         continue;
       }
@@ -79,6 +95,7 @@ export async function send({ thread, key, text }: AgentMessage, request: typeof 
       signal: AbortSignal.timeout(30_000),
     });
     const answer = (await response.json().catch(() => null)) as { sessionId?: string; code?: string; error?: string } | null;
+    console.log(`[factory] eve ${path} answered ${response.status}${answer?.code ? ` code=${answer.code}` : ""}${answer?.error ? ` error=${answer.error}` : ""}`);
     return { status: response.status, ok: response.ok, ...answer };
   };
   const failed = (what: string, answer: { status: number; code?: string; error?: string }) =>
@@ -89,13 +106,11 @@ export async function send({ thread, key, text }: AgentMessage, request: typeof 
     return opened.sessionId;
   };
   const deliver = (session: string) => post(`/eve/v1/session/${session}`, { message: text, clientContext: { board: { thread } }, idempotencyKey: key });
-  let session = await open();
+  const session = await open();
+  // No respawn here: if the session ended since it was found (session_not_active), fail and let
+  // sendToAgent say so in the thread. Reopening in-line spawned a replacement session+sandbox
+  // per wake-up/retry, which is how idle threads kept minting 8GB sandboxes.
   let sent = await deliver(session);
-  // The session ended since it was found (idle for too long, or reset): the thread gets a new one.
-  if (sent.code === "session_not_active") {
-    session = await open();
-    sent = await deliver(session);
-  }
   // A session that just started isn't taking messages for a moment, and eve says to try again. That's
   // every thread's first wake-up, so it's waited out here: failing it would cost the thread seconds.
   for (const wait of readyMs) {

@@ -116,6 +116,14 @@ export const OUTPUT = { plan: "[plan]", work: "[done]", review: "[review]", find
 export const brief = (text: string) => text.trim().slice(0, 900);
 
 /** What a run of a model cost, from its tokens and its price. */
+/**
+ * Whether spend has reached a run's budget. A $0 budget (the free-model lock) is met only by
+ * positive spend: at $0 spent a free run is under budget, not stopped at it. A positive budget
+ * stops at the cap, as before.
+ */
+export const overBudget = (budgetUsd: number | null, cost: number) =>
+  budgetUsd !== null && (budgetUsd === 0 ? cost > 0 : cost >= budgetUsd);
+
 export const costOf = (usage: { input: number; output: number; cacheRead: number }, price: TokenPrice | null) =>
   price ? usage.input * price.input + usage.output * price.output + usage.cacheRead * price.cacheRead : 0;
 

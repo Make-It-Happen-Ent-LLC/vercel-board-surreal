@@ -25,25 +25,24 @@ export type Config = {
 };
 
 /**
- * The most agents a run has. Each writes under a profile of its own, and Vercel's board doesn't cap
- * those. What does hold a big run back: every agent writes as this one project,
- * and Vercel's board takes 300 writes a minute from one caller; your team's sandbox concurrency; and
- * AI Gateway's rate limits for the model.
+ * Sandbox spend cap (2026-12-19 emergency): one agent sandbox at a time, ever. Each agent is a
+ * paid Vercel Sandbox, so concurrency is 1 regardless of what a form or an old run thread asks for;
+ * parseConfig clamps every config to this.
  */
-export const MAX_AGENTS = 256;
+export const MAX_AGENTS = 1;
 
-/** The longest a run goes: a sandbox's own limit, with room to stop. */
-export const MAX_MINUTES = 240;
+/** The longest a run goes: 10 minutes, matching the sandbox timeout cap in lib/sandboxes.ts. */
+export const MAX_MINUTES = 10;
 
 export const DEFAULTS: Config = {
   title: "",
   repo: "",
   goal: "",
   scenario: "pipeline",
-  model: process.env.AI_GATEWAY_MODEL ?? "recursive/flint-v1.1",
-  agents: 4,
+  model: "recursive/flint-v1.1",
+  agents: 1,
   budgetUsd: 0,
-  minutes: 30,
+  minutes: 10,
 };
 
 /** What each scenario is, for the form. */
@@ -81,6 +80,9 @@ export function githubRepo(repo: string): string | null {
   return match ? match[1]! : null;
 }
 
+/** Free models only: the one model a run may use, $0 in AI Gateway. */
+export const FREE_MODELS = ["recursive/flint-v1.1"] as const;
+
 /** A model's AI Gateway ID: `creator/model`. */
 const MODEL = /^[\w.-]+\/[\w.:-]+$/;
 
@@ -99,20 +101,27 @@ export function parseConfig(input: unknown): { config: Config } | { problem: str
     scenario: SCENARIOS.includes(raw.scenario as Scenario) ? (raw.scenario as Scenario) : DEFAULTS.scenario,
     model: text(raw.model, 100),
     agents: whole(raw.agents, DEFAULTS.agents, 1, MAX_AGENTS),
-    budgetUsd: whole(raw.budgetUsd, null, 1, 10_000, true),
+    budgetUsd: whole(raw.budgetUsd, 0, 0, 0, true) ?? 0,
     minutes: whole(raw.minutes, null, 5, MAX_MINUTES, true),
   };
   if (!config.repo) return { problem: "Pick the repo the swarm works on." };
   if (config.goal.length < 15) return { problem: "Say what the swarm should do: its agents read nothing else about it." };
   if (!MODEL.test(config.model)) return { problem: "Pick the model the agents run." };
+  if (!(FREE_MODELS as readonly string[]).includes(config.model))
+    return { problem: `Free models only: ${FREE_MODELS.join(", ")}. Paid models are rejected.` };
+  if (config.budgetUsd !== 0) return { problem: "Free models only: the budget must be $0." };
   if (config.budgetUsd === null && config.minutes === null) return { problem: "Give the run a budget, a time limit, or both, so it stops on its own." };
   if (!config.title) config.title = config.goal.split("\n", 1)[0]!.slice(0, 80);
   return { config };
 }
 
-/** A budget holds a run only when its model has a price: without one, what the agents spend reads as nothing. */
+/**
+ * A budget holds a run only when its model has a price: without one, what the agents spend reads
+ * as nothing. A $0 budget is the free-model lock, not a cap already met: it needs no listed
+ * price, and any positive spend stops the run (`overBudget` in sandbox/shared.ts).
+ */
 export function priced(config: Config, models: Model[]): string | null {
-  if (config.budgetUsd === null) return null;
+  if (config.budgetUsd === null || config.budgetUsd === 0) return null;
   if (models.some((model) => model.id === config.model)) return null;
   return `AI Gateway lists no price for ${config.model}, so a budget can't hold it. Pick a listed model, or use only a time limit.`;
 }

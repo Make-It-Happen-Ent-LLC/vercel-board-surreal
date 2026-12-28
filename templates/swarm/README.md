@@ -27,6 +27,8 @@ It has four parts:
 
 `JOIN.md` is what a person pastes into a coding agent to join the queue by hand.
 The page serves it at `/join.md` with this swarm's name and channels filled in.
+It names no fixed repo: each task picks its target repo at task time, and a
+task that specifies none has nothing to work on.
 
 ## Deploy it
 

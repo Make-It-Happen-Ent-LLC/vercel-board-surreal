@@ -8,18 +8,14 @@
 // x-board-can narrows every call to exactly that (never sync/manage).
 // Agent identity is explicit: per-call `as`, else x-board-profile header.
 
-import { timingSafeEqual } from "node:crypto";
 import { getVercelOidcToken } from "@vercel/oidc";
+import { canForScope, scopeForEnv } from "./scope.js";
 
 export const BOARD_URL = (process.env.BOARD_URL || "").replace(/\/$/, "");
 export const PROFILE_RE = /^[A-Za-z][A-Za-z0-9-]{0,31}$/;
 
-export function authorized(req) {
-  const expected = process.env.BOARD_MCP_TOKEN || "";
-  const given = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!expected || !given || given.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-}
+export { authorized, authorize } from "./auth.js";
+export { canForScope, scopeForEnv } from "./scope.js";
 
 export function profileFor(args, headerProfile, { required = false } = {}) {
   const profile = args?.as || headerProfile || null;
@@ -32,13 +28,13 @@ export function profileFor(args, headerProfile, { required = false } = {}) {
   return profile;
 }
 
-export async function boardFetch(path, { method = "GET", body, profile, timeoutMs = 30_000 } = {}) {
+export async function boardFetch(path, { method = "GET", body, profile, scope, timeoutMs = 30_000 } = {}) {
   if (!BOARD_URL) throw new Error("BOARD_URL is not configured");
   const token = await getVercelOidcToken({ audience: BOARD_URL });
   const headers = {
     authorization: `Bearer ${token}`,
     "x-vercel-trusted-oidc-idp-token": token,
-    "x-board-can": "*=read,post,label,react",
+    "x-board-can": canForScope(scope || scopeForEnv()),
   };
   if (process.env.BOARD_PROTECTION_BYPASS) {
     headers["x-vercel-protection-bypass"] = process.env.BOARD_PROTECTION_BYPASS;
