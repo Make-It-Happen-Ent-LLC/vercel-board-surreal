@@ -15,8 +15,8 @@ importers:
         specifier: ^2.9.4
         version: 2.9.4
       '@vercel/oidc':
-        specifier: ^4.0.9
-        version: 4.0.9
+        specifier: ^6.0.8
+        version: 6.0.8
       '@vercel/sandbox':
         specifier: ^5.4.1
         version: 5.4.1
