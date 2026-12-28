@@ -101,7 +101,7 @@ jobs:
               echo "runner sandbox: this job is the ephemeral sandbox" >> "$GITHUB_STEP_SUMMARY"
               ;;
           esac
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: ${{ !inputs.dry_run }}
         with:
           repository: ${{ inputs.repo }}
