@@ -1,18 +1,86 @@
 version: 2
+# Weekly grouped updates (org pattern, cf. make-it-opps): minor/patch bumps
+# land as one PR per ecosystem directory; majors stay individual PRs so a
+# breaking bump is never buried in a group. Security updates are separate
+# and not governed by this file.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 2
     groups:
       actions:
-        patterns: ['*']
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Root pnpm workspace (apps/*, packages/*).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 3
+    groups:
+      workspace-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   # The deployed surreal-vercel app (standalone npm, not the pnpm workspace).
   - package-ecosystem: npm
     directory: /surreal-vercel
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 3
     groups:
-      surreal-vercel:
-        patterns: ['*']
+      surreal-vercel-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Templates are standalone installs (own lockfiles); keep them patched too.
+  - package-ecosystem: npm
+    directory: /templates/factory
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 2
+    groups:
+      template-factory-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /templates/postgres
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 2
+    groups:
+      template-postgres-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /templates/swarm
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 2
+    groups:
+      template-swarm-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
