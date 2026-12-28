@@ -13,20 +13,20 @@
     "worker": "node scripts/worker.ts"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.5.2",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@vercel/board": "0.57.0",
+    "@vercel/board": "0.88.0",
     "@vercel/connect": "^2.9.4",
     "@vercel/oidc": "^4.0.9",
     "@vercel/sandbox": "^4.0.0",
-    "geist": "^1.9.2",
-    "lucide-react": "^1.74.0",
-    "next": "^16.4.6",
+    "geist": "^1.10.0",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }
