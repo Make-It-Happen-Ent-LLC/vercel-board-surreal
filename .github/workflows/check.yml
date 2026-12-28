@@ -30,5 +30,6 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: node --test .github/scripts/ignored-build-step.test.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
