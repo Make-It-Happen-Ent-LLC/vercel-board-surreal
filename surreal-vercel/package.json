@@ -16,7 +16,7 @@
     "@chat-adapter/github": "4.49.0",
     "@chat-adapter/linear": "4.49.0",
     "@chat-adapter/slack": "4.49.0",
-    "@descope/node-sdk": "^3.2.0",
+    "@descope/node-sdk": "^3.3.0",
     "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@surrealdb/node": "3.2.0",
