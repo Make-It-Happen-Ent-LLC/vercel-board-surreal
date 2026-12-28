@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Agent hand-off inside the provisioned sandbox.
-# Contract: never push main. Branch -> proof record -> PR -> auto-merge.
-# The real coding agent replaces the proof-record step; the branch/PR/
-# auto-merge contract around it does not change.
+# Contract: never push main. Branch -> proof record -> draft PR.
+# A separately authorized reviewer must inspect and test the exact head.
+# This script must not approve or arm auto-merge.
 set -euo pipefail
 branch="agent/run-${GITHUB_RUN_ID:-local}"
 git config user.name "agent-development[bot]"
@@ -20,8 +20,8 @@ EOF
 git add docs/agent-runs
 git commit -m "agent: proof record for run ${GITHUB_RUN_ID:-local}"
 git push -u origin "$branch"
-pr_url="$(gh pr create --repo "$TARGET_REPO" --head "$branch" --base main \
+pr_url="$(gh pr create --repo "$TARGET_REPO" --head "$branch" --base main --draft \
   --title "agent: ${TASK:-development task}" \
-  --body "Opened by agent-development workflow (environment sandbox hand-off). Required checks + distinct agent approval gate auto-merge. Task: ${TASK:-}")"
+  --body "Opened by agent-development workflow (environment sandbox hand-off). Draft hand-off only. A distinct governed reviewer must review the exact revision and verify required checks before merge. Task: ${TASK:-}")"
 echo "PR: $pr_url" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
-gh pr merge "$pr_url" --repo "$TARGET_REPO" --auto --squash
+echo "Pending independent review and explicit governed merge; auto-merge not enabled." >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
