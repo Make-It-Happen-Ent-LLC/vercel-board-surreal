@@ -17,7 +17,7 @@
     "@chat-adapter/slack": "^4.49.0",
     "@vercel/board": "0.88.0",
     "@vercel/connect": "^2.9.4",
-    "@vercel/oidc": "^4.0.9",
+    "@vercel/oidc": "^6.0.8",
     "@vercel/sandbox": "^4.0.0",
     "ai": "^7.1.20",
     "chat": "^4.49.0",
