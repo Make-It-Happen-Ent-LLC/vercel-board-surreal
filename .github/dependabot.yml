@@ -26,6 +26,22 @@ updates:
       time: "09:00"
       timezone: America/Chicago
     open-pull-requests-limit: 3
+    ignore:
+      # ajv + ajv-formats are pinned (8.18.0 / 2.1.1) as the reference
+      # validator Vercel's API checks values with;
+      # test/data-values-reference.test.ts asserts parity with its format
+      # edges. ajv-formats 3.x makes time/date-time require a timezone,
+      # which would silently diverge from the API. Patch updates still
+      # flow; revisit minor/major only when the API's validator moves.
+      - dependency-name: "ajv-formats"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "ajv"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # 0.x minors are breaking by semver (pglite 0.3 -> 0.6 in the group
+      # turned check red twice); they must not ride the minor-patch group.
+      # Individual PRs only, after a changelog review.
+      - dependency-name: "@electric-sql/pglite"
+        update-types: ["version-update:semver-minor"]
     groups:
       workspace-minor-patch:
         patterns: ["*"]
