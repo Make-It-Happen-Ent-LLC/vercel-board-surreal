@@ -27,5 +27,5 @@
       "**": false
     }
   },
-  "ignoreCommand": "head=$(git rev-parse HEAD) || exit 1; previous=${VERCEL_GIT_PREVIOUS_SHA:-}; test -n \"$previous\" && test \"$previous\" != \"$head\" || exit 1; git cat-file -e \"${previous}^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$previous\" \"$head\" -- . ':(top)package.json' ':(top)pnpm-lock.yaml' ':(top)pnpm-workspace.yaml' && exit 0; exit 1"
+  "ignoreCommand": "p=$VERCEL_GIT_PREVIOUS_SHA; [ -n \"$p\" ] && [ \"$p\" != \"$(git rev-parse HEAD)\" ] && git cat-file -e $p^{commit} 2>/dev/null && git diff --quiet $p HEAD -- . ':(top)package.json' ':(top)pnpm-lock.yaml' ':(top)pnpm-workspace.yaml' || exit 1"
 }
