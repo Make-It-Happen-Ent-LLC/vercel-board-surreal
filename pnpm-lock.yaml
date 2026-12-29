@@ -76,8 +76,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1
       '@vercel/connect':
-        specifier: ^2.3.4
-        version: 2.3.4(@chat-adapter/slack@4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6))(@modelcontextprotocol/sdk@1.31.0(zod@4.6.6))(ai@7.0.130(zod@4.6.6))(eve@0.84.1)
+        specifier: ^3.0.8
+        version: 3.0.8(@chat-adapter/slack@4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6))(@modelcontextprotocol/sdk@1.31.0(zod@4.6.6))(ai@7.0.130(zod@4.6.6))(eve@0.84.1)
       ai:
         specifier: ^7.0.130
         version: 7.0.130(zod@4.6.6)
@@ -1260,16 +1260,17 @@ packages:
     resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
     engines: {node: '>= 22'}
 
-  '@vercel/connect@2.3.4':
-    resolution: {integrity: sha512-mM9QRLU4ESK3cc7S0IQsqVEExI2S5VmWsLFeolsCVwU+HzDLcG95EbK9hTGxoISsPIZNZQiu2N3/wQvE7HxaqA==}
+  '@vercel/connect@3.0.8':
+    resolution: {integrity: sha512-/Jnuo2sZA26hRKgtpOEkvEWdpwJRVNIPCJzbf1kF6o6Iu8KXcd7eKWmrhwKGYTue6y3oUb5PenRnvGSSB1pu7Q==}
+    engines: {node: '>= 22'}
     peerDependencies:
       '@ai-sdk/mcp': ^1 || ^2
-      '@auth/core': '>=0.37.0'
+      '@auth/core': '>=0.41.3'
       '@chat-adapter/slack': ^4.0.0
       '@modelcontextprotocol/sdk': ^1.29.0
       ai: ^6 || ^7.0.0-beta.0
       better-auth: '>=1.5.0'
-      eve: '>=0.39.1'
+      eve: '>=0.39.1 || >=1.0.0-0'
     peerDependenciesMeta:
       '@ai-sdk/mcp':
         optional: true
@@ -1285,6 +1286,10 @@ packages:
         optional: true
       eve:
         optional: true
+
+  '@vercel/oidc-verify@1.0.2':
+    resolution: {integrity: sha512-Rwws1yZjVQvDpVJzHQPcAJdAVlhLOZIF4+nbhczKa+DXv013UD+mf8IYkKYyxaCjMgd/mhAD1w27fsyv7QwsTA==}
+    engines: {node: '>= 22'}
 
   '@vercel/oidc@3.2.0':
     resolution: {integrity: sha512-UycprH3T6n3jH0k44NHMa7pnFHGu/N05MjojYr+Mc6I7obkoLIJujSWwin1pCvdy/eOxrI/l3uDLQsmcrOb4ug==}
@@ -4316,14 +4321,19 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/connect@2.3.4(@chat-adapter/slack@4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6))(@modelcontextprotocol/sdk@1.31.0(zod@4.6.6))(ai@7.0.130(zod@4.6.6))(eve@0.84.1)':
+  '@vercel/connect@3.0.8(@chat-adapter/slack@4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6))(@modelcontextprotocol/sdk@1.31.0(zod@4.6.6))(ai@7.0.130(zod@4.6.6))(eve@0.84.1)':
     dependencies:
-      '@vercel/oidc': 3.8.9
+      '@vercel/oidc': 6.0.8
+      '@vercel/oidc-verify': 1.0.2
     optionalDependencies:
       '@chat-adapter/slack': 4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6)
       '@modelcontextprotocol/sdk': 1.31.0(zod@4.6.6)
       ai: 7.0.130(zod@4.6.6)
-      eve: 0.84.1(@vercel/connect@2.3.4)(ai@7.0.130(zod@4.6.6))(chat@4.41.1(ai@7.0.130(zod@4.6.6))(zod@4.6.6))(just-bash@3.6.0)(next@16.3.8(@types/node@26.6.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+      eve: 0.84.1(@vercel/connect@3.0.8)(ai@7.0.130(zod@4.6.6))(chat@4.41.1(ai@7.0.130(zod@4.6.6))(zod@4.6.6))(just-bash@3.6.0)(next@16.3.8(@types/node@26.6.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+
+  '@vercel/oidc-verify@1.0.2':
+    dependencies:
+      jose: 5.10.0
 
   '@vercel/oidc@3.2.0': {}
 
@@ -4755,13 +4765,13 @@ snapshots:
   etag@1.8.1:
     optional: true
 
-  eve@0.84.1(@vercel/connect@2.3.4)(ai@7.0.130(zod@4.6.6))(chat@4.41.1(ai@7.0.130(zod@4.6.6))(zod@4.6.6))(just-bash@3.6.0)(next@16.3.8(@types/node@26.6.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)):
+  eve@0.84.1(@vercel/connect@3.0.8)(ai@7.0.130(zod@4.6.6))(chat@4.41.1(ai@7.0.130(zod@4.6.6))(zod@4.6.6))(just-bash@3.6.0)(next@16.3.8(@types/node@26.6.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       ai: 7.0.130(zod@4.6.6)
       nitro: 3.0.260903-beta
       undici: 8.10.2
     optionalDependencies:
-      '@vercel/connect': 2.3.4(@chat-adapter/slack@4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6))(@modelcontextprotocol/sdk@1.31.0(zod@4.6.6))(ai@7.0.130(zod@4.6.6))(eve@0.84.1)
+      '@vercel/connect': 3.0.8(@chat-adapter/slack@4.41.1(ai@7.0.130(zod@4.6.6))(debug@4.4.3)(zod@4.6.6))(@modelcontextprotocol/sdk@1.31.0(zod@4.6.6))(ai@7.0.130(zod@4.6.6))(eve@0.84.1)
       chat: 4.41.1(ai@7.0.130(zod@4.6.6))(zod@4.6.6)
       just-bash: 3.6.0
       next: 16.3.8(@types/node@26.6.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
