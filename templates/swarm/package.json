@@ -22,7 +22,7 @@
   "dependencies": {
     "@vercel/board": "0.88.0",
     "@vercel/connect": "^2.9.4",
-    "@vercel/oidc": "^4.0.9",
+    "@vercel/oidc": "^6.0.8",
     "@vercel/sandbox": "^5.4.1",
     "geist": "^1.10.0",
     "lucide-react": "^1.96.0",
