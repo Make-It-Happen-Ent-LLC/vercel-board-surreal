@@ -2,7 +2,7 @@
   "dependencies": {
     "@descope/node-sdk": "3.1.0",
     "@modelcontextprotocol/sdk": "1.32.3",
-    "@vercel/oidc": "3.8.10",
+    "@vercel/oidc": "6.0.8",
     "zod": "^4.6.6",
     "@vercel/connect": "^2.10.0"
   },

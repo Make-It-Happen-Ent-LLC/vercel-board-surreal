@@ -21,8 +21,8 @@ importers:
   packages/board:
     dependencies:
       '@vercel/oidc':
-        specifier: ^3.8.9
-        version: 3.8.9
+        specifier: ^6.0.8
+        version: 6.0.8
       '@vercel/queue':
         specifier: '*'
         version: 0.7.0
