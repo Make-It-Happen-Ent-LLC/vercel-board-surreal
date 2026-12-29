@@ -42,6 +42,21 @@ updates:
       # Individual PRs only, after a changelog review.
       - dependency-name: "@electric-sql/pglite"
         update-types: ["version-update:semver-minor"]
+      # Bisect round 1 for red group #80 (check failure, 10 annotations):
+      # these families leave the minor-patch group until individually
+      # reviewed. experimental-a2 is 0.x (minor = breaking class, cf.
+      # pglite); chat/@chat-adapter are peer-pinned ^4.41.1 and need a
+      # peer-range + chat-sdk test review; lucide-react 1.49->1.96 is an
+      # icon rename/removal suspect. Remove one family at a time to
+      # re-admit it as its own reviewed PR.
+      - dependency-name: "experimental-a2"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "chat"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "@chat-adapter/*"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "lucide-react"
+        update-types: ["version-update:semver-minor"]
     groups:
       workspace-minor-patch:
         patterns: ["*"]
